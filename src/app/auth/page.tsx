@@ -138,7 +138,7 @@ export default function AuthPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="text-sm block mb-2">Электронная почта</label>
+            <label className="text-sm block mb-2">{t("email")}</label>
             <input
               type="email"
               required
@@ -150,14 +150,14 @@ export default function AuthPage() {
           </div>
 
           <div>
-            <label className="text-sm block mb-2">Пароль</label>
+            <label className="text-sm block mb-2">{t("password")}</label>
             <input
               type="password"
               required
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder=t("passwordPlaceholder")
+              placeholder={t("passwordPlaceholder")}
               className="w-full"
             />
           </div>
