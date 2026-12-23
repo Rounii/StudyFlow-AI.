@@ -255,45 +255,36 @@ export default function Home() {
       : filtered;
 
   return (
-    <main className="shell">
+    <main className="shell study-home">
       <div className="flex gap-7 min-h-screen">
-        <aside className="w-60 shrink-0 hidden lg:block">
-          <Link href="/" className="flex items-center gap-3 mb-12">
+        <aside className="w-[76px] shrink-0 hidden lg:flex lg:flex-col items-center">
+          <Link href="/" title="StudyFlow" className="flex items-center justify-center mb-12">
             <div className="rounded-2xl bg-violet-500/20 p-3 text-violet-300"><GraduationCap /></div>
-            <div>
-              <b className="text-xl">studyflow</b>
-              <div className="text-xs muted">{t("studySpace")}</div>
-            </div>
           </Link>
 
-          <div className="text-xs muted mb-3 px-3">{t("menu")}</div>
+          
           {nav.map((item) => {
             const Icon = item.icon;
             return (
               <button
                 key={item.key}
                 onClick={() => setTab(item.key)}
-                className={"navitem w-full mb-1 " + (tab === item.key ? "active" : "")}
+                className={"navitem w-full mb-3 justify-center px-0 " + (tab === item.key ? "active" : "")} title={item.name} aria-label={item.name}
               >
                 <Icon size={18} />
-                {item.name}
+                <span className="sr-only">{item.name}</span>
               </button>
             );
           })}
 
-          <div className="panel p-4 mt-14">
-            <div className="text-sm font-semibold mb-2">{t("learnAtYourPace")}</div>
-            <p className="text-xs muted leading-5">{t("allMaterials")}</p>
-          </div>
+          
         </aside>
 
         <section className="flex-1 min-w-0">
-          <header className="flex justify-between items-center mb-8">
+          <header className="flex justify-between items-center mb-3">
             <div>
-              <div className="text-sm muted mb-1">
-                {t("learningSpace")} / {tab === "overview" ? t("overview") : tab === "lectures" ? t("lectures") : tab === "flashcards" ? t("flashcards") : tab === "tests" ? t("tests") : tab === "account" ? t("account") : t("settings")}
-              </div>
-              <h1 className="text-3xl font-bold">
+              <div className="text-sm muted mb-1">{t("learningSpace")}</div>
+              <h1 className="text-2xl font-bold">
                 {tab === "overview" ? t("welcome") : tab === "lectures" ? t("lectures") : tab === "flashcards" ? t("flashcards") : tab === "tests" ? t("tests") : tab === "account" ? t("account") : t("settings")}
               </h1>
             </div>
@@ -322,6 +313,15 @@ export default function Home() {
             })}
           </nav>
 
+          {tab === "overview" && <div className="home-hero">
+            <h1>Привет! Что будем изучать сегодня?</h1>
+            <p>Загрузи учебные материалы или выбери уже созданный урок — конспекты, карточки и тесты будут собраны в одном месте.</p>
+            <div className="quick-actions">
+              <button className="quick-action" onClick={() => document.getElementById("lecture-file")?.click()}><UploadCloud className="text-violet-300" size={24}/><span>Загрузить материал</span></button>
+              <button className="quick-action" onClick={() => setTab("lectures")}><BookOpen className="text-violet-300" size={24}/><span>Мои уроки</span></button>
+              <button className="quick-action" onClick={() => setTab("flashcards")}><Layers className="text-violet-300" size={24}/><span>Повторить карточки</span></button>
+            </div>
+          </div>}
           {tab === "overview" && (
             <>
               <div className="grid md:grid-cols-3 gap-4 mb-5">
@@ -390,7 +390,7 @@ export default function Home() {
                   </div>
                 ) : (
                   visible.map((lecture) => (
-                    <div className="panel p-5" key={lecture.id}>
+                    <div className="material-row" key={lecture.id}>
                       <div className="flex gap-3 items-start">
                         <div className="p-3 rounded-xl bg-white/5 text-violet-300"><FileText /></div>
                         <div className="flex-1 min-w-0">
