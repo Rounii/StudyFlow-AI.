@@ -12,6 +12,9 @@ alter table public.flashcard_progress
   add constraint flashcard_progress_pkey primary key (user_id, card_id, card_index);
 
 alter table public.flashcard_progress
+  drop constraint if exists flashcard_progress_status_check;
+
+alter table public.flashcard_progress
   add constraint flashcard_progress_status_check
   check (status in ('learned', 'need_review', 'not_learned'));
 
