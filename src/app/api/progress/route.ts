@@ -59,6 +59,7 @@ export async function GET(req: NextRequest) {
       const quiz = attempts.filter(row => row.lecture_id === id);
       return {
         lectureId: id,
+        cardStates: rows.map(row => ({ cardIndex: row.card_index, status: row.status })),
         cards: { total, learned, needReview, notLearned, done: learned, percent: total ? Math.round(learned / total * 100) : 0 },
         reading: { percent: read?.percent || 0, done: (read?.percent || 0) >= 100 },
         quizzes: { attempts: quiz.length, average: quiz.length ? Math.round(quiz.reduce((s, x) => s + Number(x.score), 0) / quiz.length) : 0, latest: quiz[0]?.score ?? null },
