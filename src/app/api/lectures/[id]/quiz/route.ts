@@ -44,6 +44,17 @@ export async function POST(_req: NextRequest, context: { params: Promise<{ id: s
     if (!summary && !cards.length) return NextResponse.json({ error: "Недостаточно материала для нового теста." }, { status: 422 });
 
     const previous = Array.isArray(quizMaterial?.content?.quiz) ? quizMaterial.content.quiz : [];
+    const { data: pastAttempts, error: attemptsError } = await supabase
+      .from("quiz_attempts").select("answers").eq("user_id", user.id).eq("lecture_id", id);
+    if (attemptsError) throw attemptsError;
+    const pastQuestions = (pastAttempts || []).flatMap(attempt =>
+      Array.isArray(attempt.answers) ? attempt.answers.map((answer: any) => answer.question).filter(Boolean) : []
+    );
+    const excludedQuestions = Array.from(new Set([
+      ...previous.map((q: any) => q.question),
+      ...pastQuestions,
+    ]));
+
     const raw = await askAI(
       `Ты преподаватель и автор экзаменационных тестов. Создай НОВЫЙ вариант теста строго по учебному материалу.
 Верни только JSON без Markdown:
@@ -65,7 +76,7 @@ ${String(summary).slice(0, 18000)}
 ${JSON.stringify(cards).slice(0, 12000)}
 
 ВОПРОСЫ ПРЕДЫДУЩЕГО ТЕСТА (НЕ ПОВТОРЯТЬ):
-${JSON.stringify(previous.map((q: any) => q.question)).slice(0, 5000)}`
+${JSON.stringify(excludedQuestions).slice(0, 10000)}`
     );
     const parsed = quizSchema.safeParse(parseJson(raw));
     if (!parsed.success) throw new Error("ИИ создал тест в неправильном формате. Попробуйте ещё раз.");
