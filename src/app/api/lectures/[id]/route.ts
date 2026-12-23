@@ -56,3 +56,29 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
     return NextResponse.json({ error: error instanceof Error ? error.message : "Не удалось сохранить результат теста." }, { status: 500 });
   }
 }
+
+
+export async function DELETE(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await context.params;
+    const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) return NextResponse.json({ error: "Необходимо войти в аккаунт." }, { status: 401 });
+
+    const { data: lecture, error: lectureError } = await supabase
+      .from("lectures").select("id,storage_path").eq("id", id).eq("user_id", user.id).maybeSingle();
+    if (lectureError) throw lectureError;
+    if (!lecture) return NextResponse.json({ error: "Лекция не найдена." }, { status: 404 });
+
+    const { error: storageError } = await supabase.storage.from("lectures").remove([lecture.storage_path]);
+    if (storageError) throw storageError;
+
+    const { error: deleteError } = await supabase.from("lectures").delete().eq("id", id).eq("user_id", user.id);
+    if (deleteError) throw deleteError;
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Delete lecture error:", error);
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Не удалось удалить лекцию." }, { status: 500 });
+  }
+}
