@@ -34,6 +34,7 @@ export default function LecturePage() {
   const [error, setError] = useState("");
   const [cardStates, setCardStates] = useState<Record<number, CardStatus>>({});
   const [readingPercent, setReadingPercent] = useState(0);
+  const [quizStats, setQuizStats] = useState({ attempts: 0, average: 0 });
 
   useEffect(() => {
     if (!id) return;
@@ -44,6 +45,7 @@ export default function LecturePage() {
       setLecture(data.lecture);
       setMaterials(data.materials || []);
       setReadingPercent(progress.lecture?.reading?.percent || 0);
+      setQuizStats({ attempts: progress.lecture?.quizzes?.attempts || 0, average: progress.lecture?.quizzes?.average || 0 });
       const states: Record<number, CardStatus> = {};
       for (const item of progress.lecture?.cardStates || []) states[item.cardIndex] = item.status;
       setCardStates(states);
@@ -138,7 +140,7 @@ export default function LecturePage() {
     <div className="panel p-6 mb-5">
       <div className="text-xs muted mb-2">{lecture.original_name}</div><h1 className="text-3xl font-bold">{lecture.title}</h1>
       <div className="text-sm muted mt-2">{t("studyMaterials")}</div>
-      <div className="grid sm:grid-cols-3 gap-3 mt-5 text-sm">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-5 text-sm">
         <div className="rounded-xl bg-white/5 p-3"><span className="muted">Чтение</span><b className="block mt-1">{readingPercent}%</b></div>
         <div className="rounded-xl bg-white/5 p-3"><span className="muted">Изучено карточек</span><b className="block mt-1">{statusCounts.learned} / {cards.length}</b></div>
         <div className="rounded-xl bg-white/5 p-3"><span className="muted">Нужно повторить</span><b className="block mt-1">{statusCounts.need_review}</b></div>
