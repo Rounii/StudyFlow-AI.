@@ -306,6 +306,22 @@ export default function Home() {
             </div>
           </header>
 
+          <nav className="lg:hidden grid grid-cols-3 gap-2 mb-6" aria-label="Основная навигация">
+            {nav.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.key}
+                  onClick={() => setTab(item.key)}
+                  className={"navitem justify-center text-xs " + (tab === item.key ? "active" : "")}
+                >
+                  <Icon size={16} />
+                  <span>{item.name}</span>
+                </button>
+              );
+            })}
+          </nav>
+
           {tab === "overview" && (
             <>
               <div className="grid md:grid-cols-3 gap-4 mb-5">
