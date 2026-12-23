@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from "next/server";
 import { askAI } from "@/lib/ai";
 import { createClient } from "@/lib/supabase/server-auth";
@@ -34,7 +33,6 @@ export async function POST(req: NextRequest) {
   try {
     const supabase = await createClient();
 
-    // Проверяем пользователя
     const {
       data: { user },
       error: authError,
@@ -47,7 +45,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Проверяем входные данные
     const result = schema.safeParse(await req.json());
 
     if (!result.success) {
@@ -59,7 +56,6 @@ export async function POST(req: NextRequest) {
 
     const body = result.data;
 
-    // Проверяем, что лекция принадлежит текущему пользователю
     const { data: lecture, error: lectureError } = await supabase
       .from("lectures")
       .select("id")
@@ -67,9 +63,7 @@ export async function POST(req: NextRequest) {
       .eq("user_id", user.id)
       .maybeSingle();
 
-    if (lectureError) {
-      throw lectureError;
-    }
+    if (lectureError) throw lectureError;
 
     if (!lecture) {
       return NextResponse.json(
@@ -78,127 +72,143 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const chunks = splitText(body.text, 9000);
+    // Разбиваем документ на небольшие части
+    const chunks = splitText(body.text, 2500);
 
-    if (chunks.length === 0 || chunks.length > 60) {
+    if (chunks.length === 0 || chunks.length > 80) {
       return NextResponse.json(
-        { error: "Документ слишком большой для обработки." },
+        {
+          error:
+            "Документ слишком большой для текущего режима обработки. Разделите его на несколько файлов.",
+        },
         { status: 400 }
       );
     }
 
-    // Этап 1. Анализ фрагментов
     const summaries: string[] = [];
+    const allCards: z.infer<typeof cardsSchema> = [];
+    const allQuiz: z.infer<typeof quizSchema> = [];
 
+    // Обрабатываем каждый фрагмент отдельно
     for (let i = 0; i < chunks.length; i++) {
+      const chunk = chunks[i];
+
+      // 1. Создаём учебный конспект фрагмента
       const summary = await askAI(
-        "Ты методист вуза. Составляй точный учебный материал на русском языке. Не добавляй факты, которых нет в источнике.",
-        `Лекция: ${body.title}.
-Фрагмент ${i + 1}/${chunks.length}.
+        `Ты преподаватель университета.
+Составь точный учебный конспект на русском языке.
 
-Сохрани определения, классификации, причины, функции, этапы, числовые значения и исключения. Не теряй важные детали.
+Сохраняй:
+- определения;
+- классификации;
+- функции;
+- причины и последствия;
+- этапы и процессы;
+- числовые значения;
+- важные исключения.
 
-${chunks[i]}`
+Не придумывай факты и не пропускай важную информацию.
+Пиши структурированно и понятно.`,
+        `Лекция: ${body.title}
+Часть ${i + 1} из ${chunks.length}.
+
+Материал:
+${chunk}`
       );
 
-      summaries.push(summary);
-    }
+      summaries.push(
+        `## Часть ${i + 1}\n\n${summary}`
+      );
 
-    // Этап 2. Подробный конспект
-    const notes = await askAI(
-      `Ты преподаватель университета.
-Создай подробный учебный конспект на русском языке.
+      // 2. Создаём карточки только по текущей части
+      const cardsRaw = await askAI(
+        `Создай учебные карточки для экзамена.
 
-Требования:
-- Не теряй важные факты из источника.
-- Не придумывай информацию.
-- Объясняй сложные понятия понятным языком.
-- Используй логические заголовки.
-- Включай определения и классификации.
-- Раскрывай взаимосвязи между понятиями.
-- Не заменяй материал поверхностным пересказом.`,
-      summaries.join("\n\n---\n\n")
-    );
-
-    // Этап 3. Карточки
-    const cardsRaw = await askAI(
-      `Создай учебные карточки для подготовки к экзамену.
-
-Верни исключительно JSON-массив без Markdown.
+Верни исключительно JSON-массив.
 
 Формат:
 [
   {
     "question": "Полноценный вопрос",
     "answer": "Подробный ответ",
-    "topic": "Название темы"
+    "topic": "Тема"
   }
 ]
 
-Вопросы должны быть самостоятельными и понятными.
-Ответы должны подробно раскрывать тему.
-Не используй отрывки текста вместо вопросов.
-Не повторяй одинаковые карточки.
-Используй только информацию из конспекта.`,
-      notes
-    );
+Вопрос должен быть понятным без дополнительного контекста.
+Ответ должен раскрывать понятие подробно.
+Не повторяй вопросы.
+Используй только предоставленный материал.`,
+        summary
+      );
 
-    const cardsParsed = cardsSchema.safeParse(
-      parseJsonArray(cardsRaw)
-    );
+      const parsedCards = cardsSchema.safeParse(
+        parseJsonArray(cardsRaw)
+      );
 
-    if (!cardsParsed.success || cardsParsed.data.length === 0) {
-      throw new Error("Не удалось создать корректные карточки.");
-    }
+      if (!parsedCards.success) {
+        throw new Error(
+          `Ошибка создания карточек в части ${i + 1}.`
+        );
+      }
 
-    const cards = cardsParsed.data;
+      allCards.push(...parsedCards.data);
 
-    // Этап 4. Экзаменационный тест
-    const quizRaw = await askAI(
-      `Создай экзаменационный тест строго по конспекту.
+      // 3. Создаём тест только по текущей части
+      const quizRaw = await askAI(
+        `Создай экзаменационные вопросы по материалу.
 
-Верни исключительно JSON-массив без Markdown.
+Верни исключительно JSON-массив.
 
 Формат:
 [
   {
-    "question": "Полноценный вопрос",
-    "options": ["Вариант A", "Вариант B", "Вариант C", "Вариант D"],
+    "question": "Вопрос",
+    "options": ["Ответ A", "Ответ B", "Ответ C", "Ответ D"],
     "correctIndex": 0,
     "explanation": "Подробное объяснение"
   }
 ]
 
 Требования:
-- Ровно четыре варианта ответа.
+- Ровно четыре варианта.
 - Только один правильный ответ.
-- correctIndex от 0 до 3.
-- Не добавляй информацию, которой нет в конспекте.
+- Не придумывай информацию.
 - Объясняй правильный ответ.`,
-      notes
-    );
+        summary
+      );
 
-    const quizParsed = quizSchema.safeParse(
-      parseJsonArray(quizRaw)
-    );
+      const parsedQuiz = quizSchema.safeParse(
+        parseJsonArray(quizRaw)
+      );
 
-    if (!quizParsed.success || quizParsed.data.length === 0) {
-      throw new Error("Не удалось создать корректный тест.");
+      if (!parsedQuiz.success) {
+        throw new Error(
+          `Ошибка создания теста в части ${i + 1}.`
+        );
+      }
+
+      allQuiz.push(...parsedQuiz.data);
     }
 
-    const quiz = quizParsed.data;
+    if (allCards.length === 0 || allQuiz.length === 0) {
+      throw new Error(
+        "ИИ не создал необходимые учебные материалы."
+      );
+    }
 
-    // Этап 5. Удаляем предыдущие результаты этой лекции
+    // Объединяем конспекты без дополнительного запроса к ИИ
+    const notes = summaries.join("\n\n");
+
+    // Удаляем предыдущие материалы
     const { error: deleteError } = await supabase
       .from("study_materials")
       .delete()
       .eq("lecture_id", body.lectureId);
 
-    if (deleteError) {
-      throw deleteError;
-    }
+    if (deleteError) throw deleteError;
 
-    // Этап 6. Сохраняем три вида материалов
+    // Сохраняем результаты
     const materials = [
       {
         lecture_id: body.lectureId,
@@ -208,12 +218,12 @@ ${chunks[i]}`
       {
         lecture_id: body.lectureId,
         kind: "flashcards",
-        content: { cards },
+        content: { cards: allCards },
       },
       {
         lecture_id: body.lectureId,
         kind: "quiz",
-        content: { quiz },
+        content: { quiz: allQuiz },
       },
     ];
 
@@ -221,11 +231,9 @@ ${chunks[i]}`
       .from("study_materials")
       .insert(materials);
 
-    if (saveError) {
-      throw saveError;
-    }
+    if (saveError) throw saveError;
 
-    // Этап 7. Обновляем статус лекции
+    // Обновляем статус лекции
     const { error: updateError } = await supabase
       .from("lectures")
       .update({
@@ -236,15 +244,13 @@ ${chunks[i]}`
       .eq("id", body.lectureId)
       .eq("user_id", user.id);
 
-    if (updateError) {
-      throw updateError;
-    }
+    if (updateError) throw updateError;
 
     return NextResponse.json({
       lectureId: body.lectureId,
       notes,
-      cards,
-      quiz,
+      cards: allCards,
+      quiz: allQuiz,
       chunks: chunks.length,
       status: "completed",
       saved: true,
@@ -274,7 +280,7 @@ function parseJsonArray(raw: string): unknown {
   const end = cleaned.lastIndexOf("]");
 
   if (start === -1 || end === -1 || end < start) {
-    throw new Error("ИИ вернул некорректный формат данных.");
+    throw new Error("ИИ вернул некорректный JSON.");
   }
 
   return JSON.parse(cleaned.slice(start, end + 1));
@@ -307,9 +313,7 @@ function splitText(text: string, max: number): string[] {
     current += (current ? "\n\n" : "") + paragraph;
   }
 
-  if (current) {
-    output.push(current);
-  }
+  if (current) output.push(current);
 
   return output;
 }
