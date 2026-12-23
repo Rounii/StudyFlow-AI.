@@ -15,12 +15,21 @@ export async function GET() {
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) return NextResponse.json({ error: "Необходимо войти в аккаунт." }, { status: 401 });
 
-    const [{ data: reading, error: readingError }, { data: attempts, error: attemptsError }, { data: cardProgress, error: cardsError }, { data: cardMaterials, error: materialsError }] = await Promise.all([
+    const { data: lectures, error: lecturesError } = await supabase.from("lectures").select("id").eq("user_id", user.id);
+    if (lecturesError) throw lecturesError;
+    const lectureIds = (lectures || []).map(item => item.id);
+    const [readingResult, attemptsResult, cardsResult, materialsResult] = await Promise.all([
       supabase.from("reading_progress").select("lecture_id,percent").eq("user_id", user.id),
       supabase.from("quiz_attempts").select("score,lecture_id,created_at").eq("user_id", user.id).order("created_at", { ascending: false }),
       supabase.from("flashcard_progress").select("card_id,review_count").eq("user_id", user.id),
-      supabase.from("study_materials").select("id,content").eq("kind", "flashcards").in("lecture_id", (await supabase.from("lectures").select("id").eq("user_id", user.id)).data?.map(x => x.id) || []),
+      lectureIds.length
+        ? supabase.from("study_materials").select("id,content").eq("kind", "flashcards").in("lecture_id", lectureIds)
+        : Promise.resolve({ data: [], error: null }),
     ]);
+    const { data: reading, error: readingError } = readingResult;
+    const { data: attempts, error: attemptsError } = attemptsResult;
+    const { data: cardProgress, error: cardsError } = cardsResult;
+    const { data: cardMaterials, error: materialsError } = materialsResult;
     if (readingError) throw readingError;
     if (attemptsError) throw attemptsError;
     if (cardsError) throw cardsError;
