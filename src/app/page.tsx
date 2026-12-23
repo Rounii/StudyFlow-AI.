@@ -8,7 +8,7 @@ import { useI18n, LanguageSwitcher } from "@/lib/i18n";
 import {
   BookOpen, Layers, Brain, ChartNoAxesCombined, Search, FileText,
   Sparkles, GraduationCap, UploadCloud, LogOut, RefreshCw, Trash2,
-  UserCircle, SlidersHorizontal,
+  UserCircle, SlidersHorizontal, Home as HomeIcon, Grid2X2, Settings, ChevronRight,
 } from "lucide-react";
 
 type Lecture = {
@@ -257,8 +257,8 @@ export default function Home() {
   return (
     <main className="shell study-home">
       <div className="flex gap-6 min-h-screen">
-        <aside className="w-[248px] shrink-0 hidden lg:flex lg:flex-col">
-          <Link href="/" title="StudyFlow" className="flex items-center gap-3 px-3 mb-9 mt-1"><div className="rounded-2xl bg-violet-500/20 p-3 text-violet-300"><GraduationCap size={23}/></div><div><div className="text-[17px] font-extrabold tracking-tight">StudyFlow</div><div className="text-[10px] muted tracking-[.18em] uppercase mt-0.5">learning space</div></div></Link>
+        <aside className="study-sidebar hidden lg:flex lg:flex-col">
+          
 
           
           {nav.map((item) => {
@@ -267,14 +267,14 @@ export default function Home() {
               <button
                 key={item.key}
                 onClick={() => setTab(item.key)}
-                className={"navitem w-full mb-1 " + (tab === item.key ? "active" : "")} title={item.name} aria-label={item.name}
+                className={"side-icon " + (tab === item.key ? "active" : "")} title={item.name} aria-label={item.name}
               >
                 <Icon size={18} />
-                <span>{item.name}</span>
+                <span className="side-tooltip">{item.name}</span>
               </button>
             );
           })}
-          <div className="mt-auto px-3 pt-5 border-t border-white/10"><div className="text-xs muted mb-1">Ваше пространство</div><div className="text-sm font-semibold truncate">{accountEmail || "StudyFlow account"}</div><div className="text-[11px] muted mt-1">Учитесь в своём темпе</div></div>
+          <div className="sidebar-account" title={accountEmail}><span>{(accountEmail || "SF").slice(0,2).toUpperCase()}</span></div>
         </aside>
         <section className="flex-1 min-w-0">
           <header className="flex justify-between items-center mb-3">
@@ -320,7 +320,7 @@ export default function Home() {
           </div>}
           {tab === "overview" && (
             <>
-              <div className="grid md:grid-cols-3 gap-4 mb-5">
+              <div className="grid md:grid-cols-3 gap-4 mb-5 study-metrics">
                 {[
                   { label: t("lectures"), value: counts.lectures, icon: BookOpen },
                   { label: t("cardsMaterials"), value: counts.cards, icon: Layers },
@@ -336,7 +336,7 @@ export default function Home() {
                 })}
               </div>
 
-              <div className="panel p-5 mb-8">
+              <div className="panel p-5 mb-8 study-progress-panel">
                 <h2 className="font-semibold mb-4">{t("studyProgress")}</h2>
                 {progress ? (
                   <div className="grid md:grid-cols-3 gap-6">
@@ -364,7 +364,7 @@ export default function Home() {
           )}
 
           {(tab === "overview" || tab === "lectures" || tab === "flashcards" || tab === "tests") && (
-            <div className="grid xl:grid-cols-[1.4fr_.8fr] gap-5">
+            <div className="study-material-area">
               <div className="space-y-4">
                 <div className="flex flex-wrap justify-between items-center gap-3">
                   <h2 className="text-lg font-semibold">
@@ -413,7 +413,7 @@ export default function Home() {
                 )}
               </div>
 
-              <div className="panel p-5 h-fit">
+              <div className="panel p-5 h-fit study-upload-panel">
                 <div className="flex items-center gap-2 font-semibold mb-1"><Sparkles size={18} className="text-violet-300" />{t("addLecture")}</div>
                 <p className="text-xs muted mb-4">{t("uploadDescription")}</p>
                 <label className="drop block cursor-pointer">
@@ -438,7 +438,7 @@ export default function Home() {
           )}
 
           {tab === "account" && (
-            <div className="panel p-6 max-w-2xl">
+            <div className="panel p-6 max-w-2xl settings-panel">
               <div className="flex items-center gap-3 mb-4">
                 <UserCircle size={28} className="text-violet-300" />
                 <h2 className="text-xl font-semibold">{t("accountDetails")}</h2>
@@ -453,7 +453,7 @@ export default function Home() {
           )}
 
           {tab === "settings" && (
-            <div className="panel p-6 max-w-2xl">
+            <div className="panel p-6 max-w-2xl settings-panel">
               <div className="flex items-center gap-3 mb-4">
                 <SlidersHorizontal size={26} className="text-violet-300" />
                 <h2 className="text-xl font-semibold">{t("settings")}</h2>
