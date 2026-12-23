@@ -8,7 +8,8 @@ export async function askAI(
     throw new Error("GROQ_API_KEY is not configured");
   }
 
-  const maxAttempts = 5;
+  // Один повтор: отдельный фрагмент должен укладываться в лимит функции Vercel.
+  const maxAttempts = 2;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const response = await fetch(
@@ -27,7 +28,7 @@ export async function askAI(
           ],
           temperature: 0.4,
         }),
-        signal: AbortSignal.timeout(120000),
+        signal: AbortSignal.timeout(45000),
       }
     );
 
@@ -36,39 +37,30 @@ export async function askAI(
 
       if (attempt === maxAttempts) {
         throw new Error(
-          `Groq rate limit exceeded after ${maxAttempts} attempts: ${details}`
+          `Groq rate limit exceeded. Подождите немного и повторите этот фрагмент: ${details}`
         );
       }
 
-      const match = details.match(
-        /try again in ([\d.]+)s/i
-      );
-
+      const match = details.match(/try again in ([\d.]+)s/i);
       const retryAfter = response.headers.get("retry-after");
-
-      const waitSeconds = match
+      const requestedWait = match
         ? Number(match[1])
         : retryAfter
           ? Number(retryAfter)
-          : 30;
+          : 20;
 
       const waitMs = Math.max(
         1000,
-        Math.ceil(waitSeconds * 1000) + 2000
+        Math.min(35000, Math.ceil(requestedWait * 1000) + 1500)
       );
 
-      await new Promise((resolve) =>
-        setTimeout(resolve, waitMs)
-      );
-
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
       continue;
     }
 
     if (!response.ok) {
       const details = await response.text();
-      throw new Error(
-        `Groq API error ${response.status}: ${details}`
-      );
+      throw new Error(`Groq API error ${response.status}: ${details}`);
     }
 
     const data = await response.json();
