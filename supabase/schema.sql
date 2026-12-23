@@ -10,5 +10,14 @@ create policy "own materials" on public.study_materials for all using(exists(sel
 create policy "own card progress" on public.flashcard_progress for all using(auth.uid()=user_id) with check(auth.uid()=user_id);
 create policy "own attempts" on public.quiz_attempts for all using(auth.uid()=user_id) with check(auth.uid()=user_id);
 create policy "own reading" on public.reading_progress for all using(auth.uid()=user_id) with check(auth.uid()=user_id);
+
+-- Table privileges for signed-in users. Row-level security policies above
+-- continue to restrict every operation to the current user's own records.
+grant select, insert, update, delete on public.lectures to authenticated;
+grant select, insert, update, delete on public.study_materials to authenticated;
+grant select, insert, update, delete on public.flashcard_progress to authenticated;
+grant select, insert, update, delete on public.quiz_attempts to authenticated;
+grant select, insert, update, delete on public.reading_progress to authenticated;
+
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('lectures','lectures',false,104857600,array['application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.presentationml.presentation','text/plain']) on conflict(id) do nothing;
 create policy "users manage own lecture files" on storage.objects for all using(bucket_id='lectures' and (storage.foldername(name))[1]=auth.uid()::text) with check(bucket_id='lectures' and (storage.foldername(name))[1]=auth.uid()::text);
