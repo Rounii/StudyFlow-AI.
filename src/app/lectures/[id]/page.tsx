@@ -20,48 +20,70 @@ async function readJson(response: Response) {
   return data;
 }
 
+function parseMarkdownRow(line: string): string[] {
+  return line.trim().replace(/^\\|/, "").replace(/\\|$/, "")
+    .split(/(?<!\\\\)\\|/)
+    .map(cell => cell.trim().replace(/\\\\\\|/g, "|"));
+}
+
+function isTableSeparator(line: string): boolean {
+  const cells = parseMarkdownRow(line);
+  return cells.length > 0 && cells.every(cell => /^:?-{3,}:?$/.test(cell));
+}
+
 function SummaryContent({ text }: { text: string }) {
-  const lines = text.split(/\r?\n/);
+  const lines = text.split(/\\r?\\n/);
   const blocks: JSX.Element[] = [];
   let i = 0;
+
   while (i < lines.length) {
-    const isTable = lines[i].trim().startsWith("|") &&
-      i + 1 < lines.length &&
-      /^\|?\s*:?-{3,}/.test(lines[i + 1].trim());
+    const isTable = lines[i].includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1]);
     if (isTable) {
+      const header = parseMarkdownRow(lines[i]);
+      i += 2;
       const rows: string[][] = [];
-      while (i < lines.length && lines[i].trim().startsWith("|")) {
-        rows.push(lines[i].trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(cell => cell.trim()));
+      while (i < lines.length && lines[i].includes("|") && lines[i].trim()) {
+        const cells = parseMarkdownRow(lines[i]);
+        if (cells.length) rows.push(Array.from({ length: header.length }, (_, j) => cells[j] || "—"));
         i++;
       }
-      const header = rows[0] || [];
-      const body = rows.slice(2);
-      blocks.push(<div key={blocks.length} className="overflow-x-auto my-5 rounded-xl border border-white/10">
-        <table className="w-full text-sm border-collapse">
-          <thead><tr>{header.map((cell, j) => <th key={j} className="text-left p-3 bg-violet-500/15 border-b border-white/10 font-semibold">{cell}</th>)}</tr></thead>
-          <tbody>{body.map((row, ri) => <tr key={ri} className="odd:bg-white/[0.03]">
-            {header.map((_, j) => <td key={j} className="p-3 align-top border-b border-white/5">{row[j] || "—"}</td>)}
-          </tr>)}</tbody>
-        </table>
-      </div>);
+
+      if (header.length > 4) {
+        blocks.push(<div key={blocks.length} className="grid gap-3 my-5">
+          {rows.map((row, ri) => <div key={ri} className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+            <h4 className="font-semibold text-violet-200 mb-3 break-words">{row[0] || `Строка ${ri + 1}`}</h4>
+            <dl className="grid sm:grid-cols-2 gap-x-5 gap-y-3">
+              {header.slice(1).map((label, j) => <div key={j} className="min-w-0">
+                <dt className="text-xs muted mb-1">{label}</dt>
+                <dd className="text-sm leading-6 break-words">{row[j + 1] || "—"}</dd>
+              </div>)}
+            </dl>
+          </div>)}
+        </div>);
+      } else {
+        blocks.push(<div key={blocks.length} className="overflow-x-auto my-5 rounded-xl border border-white/10">
+          <table className="w-full min-w-[520px] text-sm border-collapse table-fixed">
+            <thead><tr>{header.map((cell, j) => <th key={j} className="text-left p-3 bg-violet-500/15 border-b border-white/10 font-semibold break-words">{cell}</th>)}</tr></thead>
+            <tbody>{rows.map((row, ri) => <tr key={ri} className="odd:bg-white/[0.03]">
+              {header.map((_, j) => <td key={j} className="p-3 align-top border-b border-white/5 leading-6 break-words">{row[j] || "—"}</td>)}
+            </tr>)}</tbody>
+          </table>
+        </div>);
+      }
       continue;
     }
+
     const paragraph: string[] = [];
-    while (i < lines.length && !(
-      lines[i].trim().startsWith("|") &&
-      i + 1 < lines.length &&
-      /^\|?\s*:?-{3,}/.test(lines[i + 1].trim())
-    )) {
+    while (i < lines.length && !(lines[i].includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1]))) {
       paragraph.push(lines[i]);
       i++;
     }
-    const value = paragraph.join("\n").trim();
+    const value = paragraph.join("\\n").trim();
     if (value) blocks.push(<p key={blocks.length} className="whitespace-pre-wrap leading-8 mb-4">{value}</p>);
-    else blocks.push(<div key={blocks.length} className="h-2" />);
+    else { blocks.push(<div key={blocks.length} className="h-2" />); i++; }
   }
   return <div>{blocks}</div>;
 }
-
 export default function LecturePage() {
   const { id } = useParams<{ id: string }>();
   const { t } = useI18n();
@@ -80,7 +102,7 @@ export default function LecturePage() {
   const [cardStates, setCardStates] = useState<Record<number, CardStatus>>({});
   const [readingPercent, setReadingPercent] = useState(0);
   const [quizStats, setQuizStats] = useState({ attempts: 0, average: 0 });
-  const [shownIllustrations, setShownIllustrations] = useState<Record<number, number>>({});
+  const [shownIllustrations, setShownIllustrations] = useState<Record<number, number>>({});\n  const [failedIllustrations, setFailedIllustrations] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
     if (!id) return;
@@ -121,7 +143,7 @@ export default function LecturePage() {
 
   const summaryMaterial = materials.find(m => m.kind === "summary");
   const summary = summaryMaterial?.content?.notes || "";
-  const visualPrompts: string[] = Array.isArray(summaryMaterial?.content?.visualPrompts) ? summaryMaterial.content.visualPrompts : [];
+  const savedVisualPrompts: string[] = Array.isArray(summaryMaterial?.content?.visualPrompts) ? summaryMaterial.content.visualPrompts : [];\n  const visualPrompts = savedVisualPrompts.length ? savedVisualPrompts : (summary ? [`Educational study illustration about: ${lecture?.title || "the lecture"}. Use these source notes as context: ${String(summary).replace(/[#*|]/g, " ").slice(0, 900)}. Create a clear, accurate visual diagram, no text, no labels, no watermark.`] : []);
   const cards: Card[] = materials.find(m => m.kind === "flashcards")?.content?.cards || [];
   const questions: Question[] = materials.find(m => m.kind === "quiz")?.content?.quiz || [];
   const visibleCardIndexes = useMemo(() => cards.map((_, index) => index).filter(index => cardFilter === "all" || (cardFilter === "not_learned" ? !cardStates[index] || cardStates[index] === "not_learned" : cardStates[index] === cardFilter)), [cards, cardFilter, cardStates]);
@@ -202,7 +224,7 @@ export default function LecturePage() {
       )}
     </div>
     {error && <div className="panel p-3 mb-4 text-sm text-rose-300">{error}</div>}
-    {mode === "summary" && <section className="panel p-6"><div className="flex justify-between items-center mb-5"><h2 className="text-xl font-semibold">{t("notes")}</h2><span className="badge">Прочитано: {readingPercent}%</span></div>{summary ? <article className="prose prose-invert max-w-none"><SummaryContent text={summary}/></article> : <p className="muted">{t("noSummary")}</p>}{visualPrompts.length > 0 && <div className="mt-8 pt-6 border-t border-white/10"><h3 className="text-lg font-semibold mb-2">Иллюстрации по теме</h3><p className="text-sm muted mb-4">Создавай наглядные изображения к разделам лекции. Генерация выполняется внешним сервисом и может занять некоторое время.</p><div className="grid gap-5">{visualPrompts.map((prompt, index) => { const imageUrl = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) + "?width=768&height=768&seed=" + (4200 + index) + "&nologo=true&safe=true"; return <div key={index} className="rounded-xl border border-white/10 p-4"><div className="flex items-center justify-between gap-3"><span className="font-medium">Иллюстрация {index + 1}</span><button className="btn btn-primary text-sm" onClick={() => setShownIllustrations(old => ({ ...old, [index]: (old[index] || 0) + 1 }))}>{shownIllustrations[index] ? "Обновить изображение" : "Сгенерировать изображение"}</button></div>{shownIllustrations[index] && <img src={imageUrl + "&v=" + shownIllustrations[index]} alt={"Учебная иллюстрация " + (index + 1)} className="w-full max-h-[560px] object-contain rounded-lg mt-4 bg-white" loading="lazy"/>}</div>; })}</div></div>}</section>}
+    {mode === "summary" && <section className="panel p-6"><div className="flex justify-between items-center mb-5"><h2 className="text-xl font-semibold">{t("notes")}</h2><span className="badge">Прочитано: {readingPercent}%</span></div>{summary ? <article className="prose prose-invert max-w-none"><SummaryContent text={summary}/></article> : <p className="muted">{t("noSummary")}</p>}{visualPrompts.length > 0 && <div className="mt-8 pt-6 border-t border-white/10"><h3 className="text-lg font-semibold mb-2">Иллюстрации по теме</h3><p className="text-sm muted mb-4">Создавай наглядные изображения к разделам лекции. Генерация выполняется внешним сервисом и может занять некоторое время.</p><div className="grid gap-5">{visualPrompts.map((prompt, index) => { const imageUrl = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) + "?width=768&height=768&seed=" + (4200 + index) + "&nologo=true&safe=true"; return <div key={index} className="rounded-xl border border-white/10 p-4"><div className="flex items-center justify-between gap-3"><span className="font-medium">Иллюстрация {index + 1}</span><button className="btn btn-primary text-sm" onClick={() => { setFailedIllustrations(old => ({ ...old, [index]: false })); setShownIllustrations(old => ({ ...old, [index]: (old[index] || 0) + 1 })); }}>{shownIllustrations[index] ? "Обновить изображение" : "Сгенерировать изображение"}</button></div>{shownIllustrations[index] && <img src={imageUrl + "&v=" + shownIllustrations[index]} alt={"Учебная иллюстрация " + (index + 1)} onError={() => setFailedIllustrations(old => ({ ...old, [index]: true }))} className="w-full max-h-[560px] object-contain rounded-lg mt-4 bg-white" loading="lazy"/>{failedIllustrations[index] && <p className="text-sm text-rose-300 mt-3">Не удалось загрузить изображение. Возможны временная недоступность сервиса или ограничение частоты генерации. Попробуй позже.</p>}}</div>; })}</div></div>}</section>}
     {mode === "flashcards" && <section className="panel p-6">
       <div className="flex flex-wrap gap-2 mb-4">
         {([
