@@ -1,4 +1,3 @@
-
 export async function askAI(
   system: string,
   prompt: string
@@ -9,37 +8,78 @@ export async function askAI(
     throw new Error("GROQ_API_KEY is not configured");
   }
 
-  const response = await fetch(
-    "https://api.groq.com/openai/v1/chat/completions",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${key}`,
-      },
-      body: JSON.stringify({
-        model: "openai/gpt-oss-120b",
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: prompt },
-        ],
-        temperature: 0.4,
-      }),
-      signal: AbortSignal.timeout(120000),
+  const maxAttempts = 5;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const response = await fetch(
+      "https://api.groq.com/openai/v1/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${key}`,
+        },
+        body: JSON.stringify({
+          model: "openai/gpt-oss-120b",
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: prompt },
+          ],
+          temperature: 0.4,
+        }),
+        signal: AbortSignal.timeout(120000),
+      }
+    );
+
+    if (response.status === 429) {
+      const details = await response.text();
+
+      if (attempt === maxAttempts) {
+        throw new Error(
+          `Groq rate limit exceeded after ${maxAttempts} attempts: ${details}`
+        );
+      }
+
+      const match = details.match(
+        /try again in ([\d.]+)s/i
+      );
+
+      const retryAfter = response.headers.get("retry-after");
+
+      const waitSeconds = match
+        ? Number(match[1])
+        : retryAfter
+          ? Number(retryAfter)
+          : 30;
+
+      const waitMs = Math.max(
+        1000,
+        Math.ceil(waitSeconds * 1000) + 2000
+      );
+
+      await new Promise((resolve) =>
+        setTimeout(resolve, waitMs)
+      );
+
+      continue;
     }
-  );
 
-  if (!response.ok) {
-    const details = await response.text();
-    throw new Error(`Groq API error ${response.status}: ${details}`);
+    if (!response.ok) {
+      const details = await response.text();
+      throw new Error(
+        `Groq API error ${response.status}: ${details}`
+      );
+    }
+
+    const data = await response.json();
+    const result = data.choices?.[0]?.message?.content;
+
+    if (typeof result !== "string" || !result.trim()) {
+      throw new Error("AI returned an empty response");
+    }
+
+    return result;
   }
 
-  const data = await response.json();
-  const result = data.choices?.[0]?.message?.content;
-
-  if (typeof result !== "string" || !result.trim()) {
-    throw new Error("AI returned an empty response");
-  }
-
-  return result;
+  throw new Error("AI processing failed");
 }
