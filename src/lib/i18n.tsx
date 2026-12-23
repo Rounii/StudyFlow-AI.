@@ -31,7 +31,7 @@ const translations = {
     emailPlaceholder:"example@email.com", passwordPlaceholder:"Минимум 8 символов",
     confirmEmail:"Аккаунт создан. Проверьте почту и подтвердите регистрацию.",
     emailRequired:"Сначала введите электронную почту.", emailSent:"Письмо отправлено повторно. Проверьте почту.",
-    footer:"StudyFlow · Учись осознанно, запоминай надолго.", language:"Язык"
+    account:"Аккаунт", settings:"Настройки", accountDetails:"Данные аккаунта", signedInAs:"Вы вошли как", studyProgress:"Прогресс обучения", cardsProgress:"Карточки изучены", readingProgress:"Прочтение лекций", quizProgress:"Результаты тестов", completedLectures:"Лекций дочитано", quizAttempts:"Попыток теста", averageScore:"Средний результат", deleteLecture:"Удалить лекцию", deleteConfirm:"Удалить эту лекцию и все связанные учебные материалы? Это действие нельзя отменить.", deleteError:"Не удалось удалить лекцию.", noProgress:"Начните заниматься, и здесь появится ваш прогресс.", appearanceLanguage:"Язык интерфейса", accountDescription:"Информация о вашей учётной записи.", settingsDescription:"Настройки приложения и языка интерфейса.", footer:"StudyFlow · Учись осознанно, запоминай надолго.", language:"Язык"
   },
   en: {
     overview:"Overview", lectures:"My lectures", flashcards:"Flashcards", tests:"Quizzes",
@@ -60,7 +60,7 @@ const translations = {
     emailPlaceholder:"example@email.com", passwordPlaceholder:"At least 8 characters",
     confirmEmail:"Account created. Check your email to confirm your registration.",
     emailRequired:"Enter your email address first.", emailSent:"Email sent again. Check your inbox.",
-    footer:"StudyFlow · Learn with focus. Remember for longer.", language:"Language"
+    account:"Account", settings:"Settings", accountDetails:"Account details", signedInAs:"Signed in as", studyProgress:"Study progress", cardsProgress:"Flashcards studied", readingProgress:"Lecture reading", quizProgress:"Quiz results", completedLectures:"Lectures completed", quizAttempts:"Quiz attempts", averageScore:"Average score", deleteLecture:"Delete lecture", deleteConfirm:"Delete this lecture and all related study materials? This cannot be undone.", deleteError:"Could not delete the lecture.", noProgress:"Start studying and your progress will appear here.", appearanceLanguage:"Interface language", accountDescription:"Information about your account.", settingsDescription:"Application and interface language settings.", footer:"StudyFlow · Learn with focus. Remember for longer.", language:"Language"
   },
   zh: {
     overview:"概览", lectures:"我的课程", flashcards:"记忆卡", tests:"测验",
@@ -89,7 +89,7 @@ const translations = {
     emailPlaceholder:"example@email.com", passwordPlaceholder:"至少 8 个字符",
     confirmEmail:"账户已创建。请检查邮箱并确认注册。",
     emailRequired:"请先输入电子邮箱。", emailSent:"邮件已重新发送，请检查邮箱。",
-    footer:"StudyFlow · 专注学习，持久记忆。", language:"语言"
+    account:"账户", settings:"设置", accountDetails:"账户信息", signedInAs:"当前登录账户", studyProgress:"学习进度", cardsProgress:"已学习记忆卡", readingProgress:"课程阅读", quizProgress:"测验结果", completedLectures:"已完成课程", quizAttempts:"测验次数", averageScore:"平均成绩", deleteLecture:"删除课程", deleteConfirm:"确定删除此课程及其所有学习资料吗？此操作无法撤销。", deleteError:"无法删除课程。", noProgress:"开始学习后，进度将在这里显示。", appearanceLanguage:"界面语言", accountDescription:"您的账户信息。", settingsDescription:"应用和界面语言设置。", footer:"StudyFlow · 专注学习，持久记忆。", language:"语言"
   },
   ko: {
     overview:"개요", lectures:"내 강의", flashcards:"플래시카드", tests:"퀴즈",
@@ -118,7 +118,7 @@ const translations = {
     emailPlaceholder:"example@email.com", passwordPlaceholder:"8자 이상",
     confirmEmail:"계정이 생성되었습니다. 이메일을 확인하고 가입을 완료하세요.",
     emailRequired:"먼저 이메일 주소를 입력하세요.", emailSent:"이메일을 다시 보냈습니다. 받은 편지함을 확인하세요.",
-    footer:"StudyFlow · 집중해서 배우고 오래 기억하세요.", language:"언어"
+    account:"계정", settings:"설정", accountDetails:"계정 정보", signedInAs:"로그인 계정", studyProgress:"학습 진행 상황", cardsProgress:"학습한 플래시카드", readingProgress:"강의 읽기", quizProgress:"퀴즈 결과", completedLectures:"완료한 강의", quizAttempts:"퀴즈 시도 횟수", averageScore:"평균 점수", deleteLecture:"강의 삭제", deleteConfirm:"이 강의와 관련 학습 자료를 모두 삭제할까요? 이 작업은 취소할 수 없습니다.", deleteError:"강의를 삭제하지 못했습니다.", noProgress:"학습을 시작하면 진행 상황이 여기에 표시됩니다.", appearanceLanguage:"인터페이스 언어", accountDescription:"계정 정보입니다.", settingsDescription:"앱 및 인터페이스 언어 설정입니다.", footer:"StudyFlow · 집중해서 배우고 오래 기억하세요.", language:"언어"
   }
 } as const;
 
