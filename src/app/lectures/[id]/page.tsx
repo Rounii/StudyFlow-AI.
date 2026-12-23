@@ -247,6 +247,14 @@ export default function LecturePage() {
       </div>}
     </section>}
     {mode === "flashcards" && <section className="panel lecture-content">
+      <div className="mb-5">
+        <div className="h-2 rounded-full bg-white/10 overflow-hidden mb-3"><div className="h-full rounded-full bg-violet-500 transition-all" style={{width: `${cards.length ? Math.round(statusCounts.learned / cards.length * 100) : 0}%`}} /></div>
+        <div className="grid grid-cols-3 gap-2 mb-5">
+          <div className="card-status status-unknown border text-center py-2 text-sm font-semibold rounded-xl">{statusCounts.not_learned} Не знаю</div>
+          <div className="card-status status-review border text-center py-2 text-sm font-semibold rounded-xl">{statusCounts.need_review} Изучаю</div>
+          <div className="card-status status-learned border text-center py-2 text-sm font-semibold rounded-xl">{statusCounts.learned} Выучено</div>
+        </div>
+      </div>
       <div className="flex flex-wrap gap-2 mb-4">
         {([
           { key: "all", label: "Все карточки · " + cards.length },
@@ -264,7 +272,7 @@ export default function LecturePage() {
       </div>
       <div className="flex justify-between text-sm muted mb-4"><span>{visibleCardIndexes.length ? currentPosition + 1 : 0} / {visibleCardIndexes.length}</span><span>{current?.topic || t("repeat")}</span></div>
       {current && visibleCardIndexes.includes(cardIndex) ? <>
-        <button onClick={() => setFlipped(v => !v)} className="w-full min-h-64 p-8 rounded-2xl border border-violet-400/30 bg-violet-400/5 text-center flex flex-col justify-center">
+        <button onClick={() => setFlipped(v => !v)} className="card-study w-full text-center flex flex-col justify-center">
           <div className="text-xs uppercase tracking-widest text-violet-300 mb-4">{flipped ? t("answer") : t("question")}</div>
           <div className="text-xl md:text-2xl font-semibold leading-relaxed whitespace-pre-wrap">{flipped ? current.answer : current.question}</div>
           <div className="text-xs muted mt-6 flex items-center justify-center gap-2"><RotateCw size={14}/> {t("flip")}</div>
@@ -282,7 +290,7 @@ export default function LecturePage() {
       </> : <p className="muted">{visibleCardIndexes.length ? t("noCards") : "В этой категории пока нет карточек."}</p>}
     </section>}
     {mode === "quiz" && <section className="panel p-6">
-      <div className="flex justify-between items-center mb-5"><h2 className="text-xl font-semibold">{t("knowledgeCheck")}</h2><span className="text-sm muted">{Object.keys(answers).length} / {questions.length} {t("answered")}</span></div>
+      <div className="flex justify-between items-center mb-5"><div><h2 className="text-xl font-semibold">{t("knowledgeCheck")}</h2><p className="text-sm muted mt-1">{lecture.title}</p></div><span className="text-sm muted">{Object.keys(answers).length} / {questions.length} {t("answered")}</span></div>
       {questions.length === 0 ? <p className="muted">{t("noQuiz")}</p> : <>
         {questions.map((q, i) => <div key={i} className="py-5 border-t border-white/10">
           <div className="font-semibold mb-4">{i + 1}. {q.question}</div>
@@ -290,7 +298,7 @@ export default function LecturePage() {
             const chosen = answers[i] === j;
             const correct = submitted && q.correctIndex === j;
             const wrong = submitted && chosen && q.correctIndex !== j;
-            return <button key={j} disabled={submitted} onClick={() => setAnswers(a => ({ ...a, [i]: j }))} className={"text-left p-3 rounded-xl border " + (correct ? "border-emerald-400 bg-emerald-400/10" : wrong ? "border-rose-400 bg-rose-400/10" : chosen ? "border-violet-400 bg-violet-400/10" : "border-white/10 bg-white/5")}>{option}</button>;
+            return <button key={j} disabled={submitted} onClick={() => setAnswers(a => ({ ...a, [i]: j }))} className={"quiz-option w-full text-left " + (correct ? "border-emerald-400 bg-emerald-400/10" : wrong ? "border-rose-400 bg-rose-400/10" : chosen ? "border-violet-400 bg-violet-400/10" : "")}>{option}</button>;
           })}</div>
           {submitted && <div className="text-sm muted mt-3"><b className="text-violet-300">{t("explanation")}: </b>{q.explanation}</div>}
         </div>)}
