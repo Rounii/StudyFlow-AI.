@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from "next/server";
 import { askAI } from "@/lib/ai";
 import { createClient } from "@/lib/supabase/server-auth";
@@ -12,11 +13,28 @@ const schema = z.object({
   title: z.string().min(1).max(300),
 });
 
+const cardsSchema = z.array(
+  z.object({
+    question: z.string().min(1),
+    answer: z.string().min(1),
+    topic: z.string().default("Общее"),
+  })
+);
+
+const quizSchema = z.array(
+  z.object({
+    question: z.string().min(1),
+    options: z.array(z.string()).length(4),
+    correctIndex: z.number().int().min(0).max(3),
+    explanation: z.string().min(1),
+  })
+);
+
 export async function POST(req: NextRequest) {
   try {
-    // Проверяем авторизацию
     const supabase = await createClient();
 
+    // Проверяем пользователя
     const {
       data: { user },
       error: authError,
@@ -34,15 +52,32 @@ export async function POST(req: NextRequest) {
 
     if (!result.success) {
       return NextResponse.json(
-        {
-          error: "Некорректные данные документа.",
-          details: result.error.flatten(),
-        },
+        { error: "Некорректные данные документа." },
         { status: 400 }
       );
     }
 
     const body = result.data;
+
+    // Проверяем, что лекция принадлежит текущему пользователю
+    const { data: lecture, error: lectureError } = await supabase
+      .from("lectures")
+      .select("id")
+      .eq("id", body.lectureId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (lectureError) {
+      throw lectureError;
+    }
+
+    if (!lecture) {
+      return NextResponse.json(
+        { error: "Лекция не найдена или нет доступа." },
+        { status: 404 }
+      );
+    }
+
     const chunks = splitText(body.text, 9000);
 
     if (chunks.length === 0 || chunks.length > 60) {
@@ -61,15 +96,7 @@ export async function POST(req: NextRequest) {
         `Лекция: ${body.title}.
 Фрагмент ${i + 1}/${chunks.length}.
 
-Сохрани:
-- определения;
-- классификации;
-- причины и функции;
-- этапы и механизмы;
-- числовые значения;
-- исключения и важные детали.
-
-Не теряй информацию.
+Сохрани определения, классификации, причины, функции, этапы, числовые значения и исключения. Не теряй важные детали.
 
 ${chunks[i]}`
       );
@@ -77,7 +104,7 @@ ${chunks[i]}`
       summaries.push(summary);
     }
 
-    // Этап 2. Создание подробного конспекта
+    // Этап 2. Подробный конспект
     const notes = await askAI(
       `Ты преподаватель университета.
 Создай подробный учебный конспект на русском языке.
@@ -87,15 +114,13 @@ ${chunks[i]}`
 - Не придумывай информацию.
 - Объясняй сложные понятия понятным языком.
 - Используй логические заголовки.
-- Включай определения, классификации и списки.
+- Включай определения и классификации.
 - Раскрывай взаимосвязи между понятиями.
-- Не заменяй учебный материал поверхностным пересказом.`,
-      `Объедини и систематизируй следующие материалы:
-
-${summaries.join("\n\n---\n\n")}`
+- Не заменяй материал поверхностным пересказом.`,
+      summaries.join("\n\n---\n\n")
     );
 
-    // Этап 3. Создание карточек
+    // Этап 3. Карточки
     const cardsRaw = await askAI(
       `Создай учебные карточки для подготовки к экзамену.
 
@@ -104,27 +129,33 @@ ${summaries.join("\n\n---\n\n")}`
 Формат:
 [
   {
-    "question": "Полноценный вопрос с конкретным смыслом",
-    "answer": "Подробный и понятный ответ",
+    "question": "Полноценный вопрос",
+    "answer": "Подробный ответ",
     "topic": "Название темы"
   }
 ]
 
-Требования:
-- Вопрос должен быть самостоятельным и понятным.
-- Ответ должен подробно раскрывать вопрос.
-- Не используй отрывки текста вместо вопросов.
-- Не повторяй одинаковые карточки.
-- Проверяй разные важные аспекты материала.
-- Используй только информацию из конспекта.`,
+Вопросы должны быть самостоятельными и понятными.
+Ответы должны подробно раскрывать тему.
+Не используй отрывки текста вместо вопросов.
+Не повторяй одинаковые карточки.
+Используй только информацию из конспекта.`,
       notes
     );
 
-    const cards = parseJsonArray(cardsRaw);
+    const cardsParsed = cardsSchema.safeParse(
+      parseJsonArray(cardsRaw)
+    );
 
-    // Этап 4. Создание теста
+    if (!cardsParsed.success || cardsParsed.data.length === 0) {
+      throw new Error("Не удалось создать корректные карточки.");
+    }
+
+    const cards = cardsParsed.data;
+
+    // Этап 4. Экзаменационный тест
     const quizRaw = await askAI(
-      `Создай экзаменационный тест строго по предоставленному конспекту.
+      `Создай экзаменационный тест строго по конспекту.
 
 Верни исключительно JSON-массив без Markdown.
 
@@ -132,31 +163,81 @@ ${summaries.join("\n\n---\n\n")}`
 [
   {
     "question": "Полноценный вопрос",
-    "options": [
-      "Вариант A",
-      "Вариант B",
-      "Вариант C",
-      "Вариант D"
-    ],
+    "options": ["Вариант A", "Вариант B", "Вариант C", "Вариант D"],
     "correctIndex": 0,
-    "explanation": "Подробное объяснение правильного ответа"
+    "explanation": "Подробное объяснение"
   }
 ]
 
 Требования:
 - Ровно четыре варианта ответа.
 - Только один правильный ответ.
-- correctIndex должен быть числом от 0 до 3.
+- correctIndex от 0 до 3.
 - Не добавляй информацию, которой нет в конспекте.
-- Не используй бессмысленные или очевидно неправильные варианты.
 - Объясняй правильный ответ.`,
       notes
     );
 
-    const quiz = parseJsonArray(quizRaw);
+    const quizParsed = quizSchema.safeParse(
+      parseJsonArray(quizRaw)
+    );
 
-    if (cards.length === 0 || quiz.length === 0) {
-      throw new Error("ИИ не смог создать карточки или тест.");
+    if (!quizParsed.success || quizParsed.data.length === 0) {
+      throw new Error("Не удалось создать корректный тест.");
+    }
+
+    const quiz = quizParsed.data;
+
+    // Этап 5. Удаляем предыдущие результаты этой лекции
+    const { error: deleteError } = await supabase
+      .from("study_materials")
+      .delete()
+      .eq("lecture_id", body.lectureId);
+
+    if (deleteError) {
+      throw deleteError;
+    }
+
+    // Этап 6. Сохраняем три вида материалов
+    const materials = [
+      {
+        lecture_id: body.lectureId,
+        kind: "summary",
+        content: { notes },
+      },
+      {
+        lecture_id: body.lectureId,
+        kind: "flashcards",
+        content: { cards },
+      },
+      {
+        lecture_id: body.lectureId,
+        kind: "quiz",
+        content: { quiz },
+      },
+    ];
+
+    const { error: saveError } = await supabase
+      .from("study_materials")
+      .insert(materials);
+
+    if (saveError) {
+      throw saveError;
+    }
+
+    // Этап 7. Обновляем статус лекции
+    const { error: updateError } = await supabase
+      .from("lectures")
+      .update({
+        status: "completed",
+        progress: 100,
+        error: null,
+      })
+      .eq("id", body.lectureId)
+      .eq("user_id", user.id);
+
+    if (updateError) {
+      throw updateError;
     }
 
     return NextResponse.json({
@@ -166,6 +247,7 @@ ${summaries.join("\n\n---\n\n")}`
       quiz,
       chunks: chunks.length,
       status: "completed",
+      saved: true,
     });
   } catch (error) {
     console.error("StudyFlow processing error:", error);
@@ -182,7 +264,7 @@ ${summaries.join("\n\n---\n\n")}`
   }
 }
 
-function parseJsonArray(raw: string): any[] {
+function parseJsonArray(raw: string): unknown {
   const cleaned = raw
     .replace(/```json/gi, "")
     .replace(/```/g, "")
@@ -195,13 +277,7 @@ function parseJsonArray(raw: string): any[] {
     throw new Error("ИИ вернул некорректный формат данных.");
   }
 
-  const parsed = JSON.parse(cleaned.slice(start, end + 1));
-
-  if (!Array.isArray(parsed)) {
-    throw new Error("Ожидался массив данных.");
-  }
-
-  return parsed;
+  return JSON.parse(cleaned.slice(start, end + 1));
 }
 
 function splitText(text: string, max: number): string[] {
