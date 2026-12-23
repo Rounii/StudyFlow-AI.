@@ -101,7 +101,8 @@ export default function LecturePage() {
   const [cardStates, setCardStates] = useState<Record<number, CardStatus>>({});
   const [readingPercent, setReadingPercent] = useState(0);
   const [quizStats, setQuizStats] = useState({ attempts: 0, average: 0 });
-  const [shownIllustrations, setShownIllustrations] = useState<Record<number, number>>({});\n  const [failedIllustrations, setFailedIllustrations] = useState<Record<number, boolean>>({});
+  const [shownIllustrations, setShownIllustrations] = useState<Record<number, number>>({});
+  const [failedIllustrations, setFailedIllustrations] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
     if (!id) return;
