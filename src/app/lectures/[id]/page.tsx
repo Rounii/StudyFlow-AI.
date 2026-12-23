@@ -292,7 +292,7 @@ export default function LecturePage() {
     {mode === "quiz" && <section className="panel p-6">
       <div className="flex justify-between items-center mb-5"><div><h2 className="text-xl font-semibold">{t("knowledgeCheck")}</h2><p className="text-sm muted mt-1">{lecture.title}</p></div><span className="text-sm muted">{Object.keys(answers).length} / {questions.length} {t("answered")}</span></div>
       {questions.length === 0 ? <p className="muted">{t("noQuiz")}</p> : <>
-        {questions.map((q, i) => <div key={i} className="py-5 border-t border-white/10">
+        {questions.map((q, i) => <div key={i} className="quiz-question">
           <div className="font-semibold mb-4">{i + 1}. {q.question}</div>
           <div className="grid gap-2">{q.options.map((option, j) => {
             const chosen = answers[i] === j;
