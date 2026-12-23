@@ -4,10 +4,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { useI18n, LanguageSwitcher } from "@/lib/i18n";
 
 export default function AuthPage() {
   const router = useRouter();
   const supabase = createClient();
+  const {t}=useI18n();
 
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
@@ -37,7 +39,7 @@ export default function AuthPage() {
           router.refresh();
         } else {
           setMessage(
-            "Аккаунт создан. Проверьте почту и подтвердите регистрацию."
+            t("confirmEmail")
           );
         }
       } else {
@@ -62,7 +64,7 @@ export default function AuthPage() {
 
   async function resendConfirmation() {
     if (!email) {
-      setMessage("Сначала введите электронную почту.");
+      setMessage(t("emailRequired"));
       return;
     }
 
@@ -80,7 +82,7 @@ export default function AuthPage() {
 
       if (error) throw error;
 
-      setMessage("Письмо отправлено повторно. Проверьте почту.");
+      setMessage(t("emailSent"));
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "Не удалось отправить письмо."
@@ -94,7 +96,7 @@ export default function AuthPage() {
     <main className="shell min-h-screen flex items-center justify-center p-5">
       <section className="panel w-full max-w-md p-7">
         <div className="text-center mb-8">
-          <div className="text-3xl font-bold tracking-tight">studyflow</div>
+          <div className="flex justify-end mb-4"><LanguageSwitcher/></div><div className="text-3xl font-bold tracking-tight">studyflow</div>
           <p className="muted text-sm mt-2">
             Твоё пространство для подготовки к экзаменам
           </p>
@@ -125,13 +127,13 @@ export default function AuthPage() {
         </div>
 
         <h1 className="text-2xl font-bold mb-2">
-          {mode === "login" ? "С возвращением!" : "Создать аккаунт"}
+          {mode === "login" ? t("welcomeBack") : t("createAccount")}
         </h1>
 
         <p className="muted text-sm mb-6">
           {mode === "login"
-            ? "Войдите, чтобы продолжить обучение."
-            : "Зарегистрируйтесь, чтобы сохранять свои материалы."}
+            ? t("loginDescription")
+            : t("registerDescription")}
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -142,7 +144,7 @@ export default function AuthPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="example@email.com"
+              placeholder={t("emailPlaceholder")}
               className="w-full"
             />
           </div>
@@ -155,7 +157,7 @@ export default function AuthPage() {
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Минимум 8 символов"
+              placeholder=t("passwordPlaceholder")
               className="w-full"
             />
           </div>
@@ -170,10 +172,10 @@ export default function AuthPage() {
             className="btn btn-primary w-full"
           >
             {loading
-              ? "Подождите..."
+              ? t("wait")
               : mode === "login"
-                ? "Войти"
-                : "Создать аккаунт"}
+                ? t("signIn")
+                : t("createAccount")}
           </button>
         </form>
 
