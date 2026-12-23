@@ -156,9 +156,9 @@ export async function POST(req: NextRequest) {
     // Создаём уникальный путь в приватном хранилище
     const lectureId = randomUUID();
 
-    const safeName = file.name
-      .replace(/[^\p{L}\p{N}._-]/gu, "_")
-      .slice(0, 150);
+    const safeName = `${randomUUID()}-${file.name
+  .replace(/[^a-zA-Z0-9._-]/g, "_")
+  .slice(-120)}`;
 
     const storagePath = `${user.id}/${lectureId}/${safeName}`;
 
