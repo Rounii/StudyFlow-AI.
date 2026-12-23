@@ -66,12 +66,9 @@ export async function POST(req: NextRequest) {
 
     const mimeType = allowedTypes[extension];
 
-    if (file.type && file.type !== mimeType) {
-      return NextResponse.json(
-        { error: "Тип файла не соответствует его расширению." },
-        { status: 400 }
-      );
-    }
+    // Браузеры и операционные системы могут передавать для PPTX
+    // разные MIME-типы (например, application/zip или пустую строку).
+    // Формат дополнительно проверяется по структуре самого ZIP-файла ниже.
 
     const buffer = Buffer.from(await file.arrayBuffer());
 
@@ -93,9 +90,27 @@ export async function POST(req: NextRequest) {
     }
 
     if (extension === "pptx") {
-      const zip = await JSZip.loadAsync(buffer);
+      let zip: JSZip;
+      try {
+        zip = await JSZip.loadAsync(buffer);
+      } catch {
+        return NextResponse.json(
+          { error: "Файл PPTX повреждён или не является презентацией PowerPoint." },
+          { status: 422 }
+        );
+      }
+
+      if (!zip.file("ppt/presentation.xml")) {
+        return NextResponse.json(
+          { error: "В файле не найдена структура презентации PowerPoint. Проверьте, что это настоящий файл .pptx." },
+          { status: 422 }
+        );
+      }
+
       const parser = new XMLParser({
         ignoreAttributes: false,
+        parseTagValue: false,
+        trimValues: true,
       });
 
       const slideFiles = Object.keys(zip.files)
@@ -107,6 +122,13 @@ export async function POST(req: NextRequest) {
           const numberB = Number(b.match(/slide(\d+)/)?.[1] || 0);
           return numberA - numberB;
         });
+
+      if (slideFiles.length === 0) {
+        return NextResponse.json(
+          { error: "В презентации не найдены слайды. Возможно, файл пустой или повреждён." },
+          { status: 422 }
+        );
+      }
 
       const slideTexts: string[] = [];
 
@@ -231,19 +253,34 @@ function collectSlideText(
   output: string[]
 ): void {
   if (Array.isArray(value)) {
-    for (const item of value) {
-      collectSlideText(item, output);
+    for (const item of value) collectSlideText(item, output);
+    return;
+  }
+
+  if (!value || typeof value !== "object") return;
+
+  for (const [key, child] of Object.entries(value)) {
+    if (key === "a:t") {
+      collectTextValue(child, output);
+    } else {
+      collectSlideText(child, output);
     }
+  }
+}
+
+function collectTextValue(value: unknown, output: string[]): void {
+  if (typeof value === "string" || typeof value === "number") {
+    const text = String(value).trim();
+    if (text) output.push(text);
+    return;
+  }
+
+  if (Array.isArray(value)) {
+    for (const item of value) collectTextValue(item, output);
     return;
   }
 
   if (value && typeof value === "object") {
-    for (const [key, child] of Object.entries(value)) {
-      if (key === "a:t" && typeof child === "string") {
-        output.push(child);
-      } else {
-        collectSlideText(child, output);
-      }
-    }
+    for (const child of Object.values(value)) collectTextValue(child, output);
   }
 }
