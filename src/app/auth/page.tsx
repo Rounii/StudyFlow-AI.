@@ -98,7 +98,7 @@ export default function AuthPage() {
         <div className="text-center mb-8">
           <div className="flex justify-end mb-4"><LanguageSwitcher/></div><div className="text-3xl font-bold tracking-tight">studyflow</div>
           <p className="muted text-sm mt-2">
-            Твоё пространство для подготовки к экзаменам
+            {t("allMaterials")}
           </p>
         </div>
 
@@ -111,7 +111,7 @@ export default function AuthPage() {
             }}
             className={`btn ${mode === "login" ? "btn-primary" : ""}`}
           >
-            Вход
+            {t("login")}
           </button>
 
           <button
@@ -122,7 +122,7 @@ export default function AuthPage() {
             }}
             className={`btn ${mode === "register" ? "btn-primary" : ""}`}
           >
-            Регистрация
+            {t("register")}
           </button>
         </div>
 
@@ -186,7 +186,7 @@ export default function AuthPage() {
             disabled={loading || !email}
             className="btn w-full mt-3"
           >
-            Отправить письмо повторно
+            {t("resend")}
           </button>
         )}
       </section>
