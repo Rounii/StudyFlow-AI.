@@ -5,7 +5,6 @@ import mammoth from "mammoth";
 import pdfParse from "pdf-parse";
 import JSZip from "jszip";
 import { XMLParser } from "fast-xml-parser";
-import { randomUUID } from "crypto";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
