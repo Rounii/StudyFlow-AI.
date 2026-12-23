@@ -146,6 +146,7 @@ ${body.chunkText}`
       .from("processing_chunks")
       .update({
         summary: result.data.summary,
+        visual_prompt: result.data.visualPrompt,
         flashcards: result.data.flashcards,
         quiz: result.data.quiz,
         status: "completed",
