@@ -4,12 +4,14 @@ import { createClient } from "@/lib/supabase/server-auth";
 import { z } from "zod";
 
 export const runtime = "nodejs";
-export const maxDuration = 300;
+export const maxDuration = 60;
 
-const schema = z.object({
+const requestSchema = z.object({
   lectureId: z.string().uuid(),
-  text: z.string().min(100).max(500000),
   title: z.string().min(1).max(300),
+  chunkText: z.string().min(1).max(6000),
+  chunkIndex: z.number().int().min(0).max(199),
+  totalChunks: z.number().int().min(1).max(200),
 });
 
 const cardsSchema = z.array(
@@ -29,32 +31,34 @@ const quizSchema = z.array(
   })
 );
 
-export async function POST(req: NextRequest) {
-  try {
-    const supabase = await createClient();
+const resultSchema = z.object({
+  summary: z.string().min(1),
+  flashcards: cardsSchema,
+  quiz: quizSchema,
+});
 
+export async function POST(req: NextRequest) {
+  const supabase = await createClient();
+  let lectureId = "";
+
+  try {
     const {
       data: { user },
       error: authError,
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json(
-        { error: "Необходимо войти в аккаунт." },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: "Необходимо войти в аккаунт." }, { status: 401 });
     }
 
-    const result = schema.safeParse(await req.json());
+    const parsed = requestSchema.safeParse(await req.json());
 
-    if (!result.success) {
-      return NextResponse.json(
-        { error: "Некорректные данные документа." },
-        { status: 400 }
-      );
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Некорректные данные фрагмента." }, { status: 400 });
     }
 
-    const body = result.data;
+    const body = parsed.data;
+    lectureId = body.lectureId;
 
     const { data: lecture, error: lectureError } = await supabase
       .from("lectures")
@@ -64,256 +68,140 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
 
     if (lectureError) throw lectureError;
-
     if (!lecture) {
-      return NextResponse.json(
-        { error: "Лекция не найдена или нет доступа." },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: "Лекция не найдена или нет доступа." }, { status: 404 });
     }
 
-    // Разбиваем документ на небольшие части
-    const chunks = splitText(body.text, 2500);
+    const { data: chunkRow, error: chunkError } = await supabase
+      .from("processing_chunks")
+      .select("id,total_chunks,status")
+      .eq("lecture_id", body.lectureId)
+      .eq("user_id", user.id)
+      .eq("chunk_index", body.chunkIndex)
+      .maybeSingle();
 
-    if (chunks.length === 0 || chunks.length > 80) {
-      return NextResponse.json(
-        {
-          error:
-            "Документ слишком большой для текущего режима обработки. Разделите его на несколько файлов.",
-        },
-        { status: 400 }
-      );
+    if (chunkError) throw chunkError;
+    if (!chunkRow || chunkRow.total_chunks !== body.totalChunks) {
+      return NextResponse.json({ error: "Задача обработки не найдена. Начните обработку заново." }, { status: 409 });
     }
 
-    const summaries: string[] = [];
-    const allCards: z.infer<typeof cardsSchema> = [];
-    const allQuiz: z.infer<typeof quizSchema> = [];
-
-    // Обрабатываем каждый фрагмент отдельно
-    for (let i = 0; i < chunks.length; i++) {
-      const chunk = chunks[i];
-
-      // 1. Создаём учебный конспект фрагмента
-      const summary = await askAI(
-        `Ты преподаватель университета.
-Составь точный учебный конспект на русском языке.
-
-Сохраняй:
-- определения;
-- классификации;
-- функции;
-- причины и последствия;
-- этапы и процессы;
-- числовые значения;
-- важные исключения.
-
-Не придумывай факты и не пропускай важную информацию.
-Пиши структурированно и понятно.`,
-        `Лекция: ${body.title}
-Часть ${i + 1} из ${chunks.length}.
-
-Материал:
-${chunk}`
-      );
-
-      summaries.push(
-        `## Часть ${i + 1}\n\n${summary}`
-      );
-
-      // 2. Создаём карточки только по текущей части
-      const cardsRaw = await askAI(
-        `Создай учебные карточки для экзамена.
-
-Верни исключительно JSON-массив.
-
-Формат:
-[
-  {
-    "question": "Полноценный вопрос",
-    "answer": "Подробный ответ",
-    "topic": "Тема"
-  }
-]
-
-Вопрос должен быть понятным без дополнительного контекста.
-Ответ должен раскрывать понятие подробно.
-Не повторяй вопросы.
-Используй только предоставленный материал.`,
-        summary
-      );
-
-      const parsedCards = cardsSchema.safeParse(
-        parseJsonArray(cardsRaw)
-      );
-
-      if (!parsedCards.success) {
-        throw new Error(
-          `Ошибка создания карточек в части ${i + 1}.`
-        );
-      }
-
-      allCards.push(...parsedCards.data);
-
-      // 3. Создаём тест только по текущей части
-      const quizRaw = await askAI(
-        `Создай экзаменационные вопросы по материалу.
-
-Верни исключительно JSON-массив.
-
-Формат:
-[
-  {
-    "question": "Вопрос",
-    "options": ["Ответ A", "Ответ B", "Ответ C", "Ответ D"],
-    "correctIndex": 0,
-    "explanation": "Подробное объяснение"
-  }
-]
-
-Требования:
-- Ровно четыре варианта.
-- Только один правильный ответ.
-- Не придумывай информацию.
-- Объясняй правильный ответ.`,
-        summary
-      );
-
-      const parsedQuiz = quizSchema.safeParse(
-        parseJsonArray(quizRaw)
-      );
-
-      if (!parsedQuiz.success) {
-        throw new Error(
-          `Ошибка создания теста в части ${i + 1}.`
-        );
-      }
-
-      allQuiz.push(...parsedQuiz.data);
+    if (chunkRow.status === "completed") {
+      return NextResponse.json({ success: true, alreadyCompleted: true, chunkIndex: body.chunkIndex });
     }
 
-    if (allCards.length === 0 || allQuiz.length === 0) {
-      throw new Error(
-        "ИИ не создал необходимые учебные материалы."
-      );
+    await supabase
+      .from("processing_chunks")
+      .update({ status: "processing", updated_at: new Date().toISOString() })
+      .eq("id", chunkRow.id);
+
+    const raw = await askAI(
+      `Ты преподаватель университета и методист по подготовке к экзаменам.
+Проанализируй только предоставленный фрагмент учебного материала.
+Верни один корректный JSON-объект без Markdown и без текста до или после JSON.
+
+Строгая структура:
+{
+  "summary": "Полный структурированный конспект фрагмента",
+  "flashcards": [
+    {
+      "question": "Самостоятельный и понятный экзаменационный вопрос",
+      "answer": "Подробный и точный ответ",
+      "topic": "Название темы"
     }
+  ],
+  "quiz": [
+    {
+      "question": "Экзаменационный вопрос",
+      "options": ["Вариант A", "Вариант B", "Вариант C", "Вариант D"],
+      "correctIndex": 0,
+      "explanation": "Почему этот вариант правильный"
+    }
+  ]
+}
 
-    // Объединяем конспекты без дополнительного запроса к ИИ
-    const notes = summaries.join("\n\n");
+Правила:
+- В конспекте сохраняй определения, классификации, функции, причины, этапы, процессы, числа и важные исключения.
+- Карточки должны проверять конкретные знания. На лицевой стороне — полноценный вопрос, на обратной — развёрнутый ответ.
+- В тесте ровно четыре варианта и только один правильный.
+- Не дублируй вопросы.
+- Не добавляй факты, которых нет в исходном фрагменте.
+- Если для какого-либо массива недостаточно материала, верни пустой массив.`,
+      `Название лекции: ${body.title}
+Фрагмент ${body.chunkIndex + 1} из ${body.totalChunks}:
 
-    // Удаляем предыдущие материалы
-    const { error: deleteError } = await supabase
-      .from("study_materials")
-      .delete()
-      .eq("lecture_id", body.lectureId);
+${body.chunkText}`
+    );
 
-    if (deleteError) throw deleteError;
-
-    // Сохраняем результаты
-    const materials = [
-      {
-        lecture_id: body.lectureId,
-        kind: "summary",
-        content: { notes },
-      },
-      {
-        lecture_id: body.lectureId,
-        kind: "flashcards",
-        content: { cards: allCards },
-      },
-      {
-        lecture_id: body.lectureId,
-        kind: "quiz",
-        content: { quiz: allQuiz },
-      },
-    ];
+    const result = resultSchema.safeParse(parseJsonObject(raw));
+    if (!result.success) {
+      throw new Error("ИИ вернул неполные или некорректные учебные материалы для этого фрагмента.");
+    }
 
     const { error: saveError } = await supabase
-      .from("study_materials")
-      .insert(materials);
+      .from("processing_chunks")
+      .update({
+        summary: result.data.summary,
+        flashcards: result.data.flashcards,
+        quiz: result.data.quiz,
+        status: "completed",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", chunkRow.id)
+      .eq("user_id", user.id);
 
     if (saveError) throw saveError;
 
-    // Обновляем статус лекции
-    const { error: updateError } = await supabase
+    const { count, error: countError } = await supabase
+      .from("processing_chunks")
+      .select("id", { count: "exact", head: true })
+      .eq("lecture_id", body.lectureId)
+      .eq("user_id", user.id)
+      .eq("status", "completed");
+
+    if (countError) throw countError;
+
+    const progress = Math.min(95, Math.floor(((count || 0) / body.totalChunks) * 95));
+    const { error: progressError } = await supabase
       .from("lectures")
-      .update({
-        status: "completed",
-        progress: 100,
-        error: null,
-      })
+      .update({ status: "processing", progress, error: null })
       .eq("id", body.lectureId)
       .eq("user_id", user.id);
 
-    if (updateError) throw updateError;
+    if (progressError) throw progressError;
 
     return NextResponse.json({
-      lectureId: body.lectureId,
-      notes,
-      cards: allCards,
-      quiz: allQuiz,
-      chunks: chunks.length,
-      status: "completed",
-      saved: true,
+      success: true,
+      chunkIndex: body.chunkIndex,
+      completedChunks: count || 0,
+      totalChunks: body.totalChunks,
+      progress,
     });
   } catch (error) {
-    console.error("StudyFlow processing error:", error);
+    console.error("StudyFlow chunk processing error:", error);
+
+    if (lectureId) {
+      await supabase
+        .from("processing_chunks")
+        .update({ status: "failed", updated_at: new Date().toISOString() })
+        .eq("lecture_id", lectureId)
+        .eq("status", "processing");
+    }
 
     return NextResponse.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Не удалось обработать документ.",
-      },
+      { error: error instanceof Error ? error.message : "Не удалось обработать фрагмент." },
       { status: 500 }
     );
   }
 }
 
-function parseJsonArray(raw: string): unknown {
-  const cleaned = raw
-    .replace(/```json/gi, "")
-    .replace(/```/g, "")
-    .trim();
+function parseJsonObject(raw: string): unknown {
+  const cleaned = raw.replace(/```json/gi, "").replace(/```/g, "").trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
 
-  const start = cleaned.indexOf("[");
-  const end = cleaned.lastIndexOf("]");
-
-  if (start === -1 || end === -1 || end < start) {
+  if (start < 0 || end < start) {
     throw new Error("ИИ вернул некорректный JSON.");
   }
 
   return JSON.parse(cleaned.slice(start, end + 1));
-}
-
-function splitText(text: string, max: number): string[] {
-  const paragraphs = text.split(/\n\s*\n/);
-  const output: string[] = [];
-  let current = "";
-
-  for (const paragraph of paragraphs) {
-    if (paragraph.length > max) {
-      if (current) {
-        output.push(current);
-        current = "";
-      }
-
-      for (let i = 0; i < paragraph.length; i += max) {
-        output.push(paragraph.slice(i, i + max));
-      }
-
-      continue;
-    }
-
-    if (current.length + paragraph.length > max && current) {
-      output.push(current);
-      current = "";
-    }
-
-    current += (current ? "\n\n" : "") + paragraph;
-  }
-
-  if (current) output.push(current);
-
-  return output;
 }
