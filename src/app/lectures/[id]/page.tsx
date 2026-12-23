@@ -20,17 +20,17 @@ async function readJson(response: Response) {
 }
 
 function SummaryContent({ text }: { text: string }) {
-  const lines = text.split(/\\r?\\n/);
+  const lines = text.split(/\r?\n/);
   const blocks: JSX.Element[] = [];
   let i = 0;
   while (i < lines.length) {
     const isTable = lines[i].trim().startsWith("|") &&
       i + 1 < lines.length &&
-      /^\\|?\\s*:?-{3,}/.test(lines[i + 1].trim());
+      /^\|?\s*:?-{3,}/.test(lines[i + 1].trim());
     if (isTable) {
       const rows: string[][] = [];
       while (i < lines.length && lines[i].trim().startsWith("|")) {
-        rows.push(lines[i].trim().replace(/^\\|/, "").replace(/\\|$/, "").split("|").map(cell => cell.trim()));
+        rows.push(lines[i].trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(cell => cell.trim()));
         i++;
       }
       const header = rows[0] || [];
@@ -49,12 +49,12 @@ function SummaryContent({ text }: { text: string }) {
     while (i < lines.length && !(
       lines[i].trim().startsWith("|") &&
       i + 1 < lines.length &&
-      /^\\|?\\s*:?-{3,}/.test(lines[i + 1].trim())
+      /^\|?\s*:?-{3,}/.test(lines[i + 1].trim())
     )) {
       paragraph.push(lines[i]);
       i++;
     }
-    const value = paragraph.join("\\n").trim();
+    const value = paragraph.join("\n").trim();
     if (value) blocks.push(<p key={blocks.length} className="whitespace-pre-wrap leading-8 mb-4">{value}</p>);
     else blocks.push(<div key={blocks.length} className="h-2" />);
   }
@@ -79,7 +79,7 @@ export default function LecturePage() {
   const [cardStates, setCardStates] = useState<Record<number, CardStatus>>({});
   const [readingPercent, setReadingPercent] = useState(0);
   const [quizStats, setQuizStats] = useState({ attempts: 0, average: 0 });
-  const [shownIllustrations, setShownIllustrations] = useState<Record<number, boolean>>({});
+  const [shownIllustrations, setShownIllustrations] = useState<Record<number, number>>({});
 
   useEffect(() => {
     if (!id) return;
@@ -201,7 +201,7 @@ export default function LecturePage() {
       )}
     </div>
     {error && <div className="panel p-3 mb-4 text-sm text-rose-300">{error}</div>}
-    {mode === "summary" && <section className="panel p-6"><div className="flex justify-between items-center mb-5"><h2 className="text-xl font-semibold">{t("notes")}</h2><span className="badge">Прочитано: {readingPercent}%</span></div>{summary ? <article className="prose prose-invert max-w-none"><SummaryContent text={summary}/></article> : <p className="muted">{t("noSummary")}</p>}{visualPrompts.length > 0 && <div className="mt-8 pt-6 border-t border-white/10"><h3 className="text-lg font-semibold mb-2">Иллюстрации по теме</h3><p className="text-sm muted mb-4">Создавай наглядные изображения к разделам лекции. Генерация выполняется внешним сервисом и может занять некоторое время.</p><div className="grid gap-5">{visualPrompts.map((prompt, index) => { const imageUrl = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) + "?width=768&height=768&seed=" + (4200 + index) + "&nologo=true&safe=true"; return <div key={index} className="rounded-xl border border-white/10 p-4"><div className="flex items-center justify-between gap-3"><span className="font-medium">Иллюстрация {index + 1}</span><button className="btn btn-primary text-sm" onClick={() => setShownIllustrations(old => ({ ...old, [index]: true }))}>{shownIllustrations[index] ? "Обновить изображение" : "Сгенерировать изображение"}</button></div>{shownIllustrations[index] && <img src={imageUrl + (shownIllustrations[index] === true ? "" : "")} alt={"Учебная иллюстрация " + (index + 1)} className="w-full max-h-[560px] object-contain rounded-lg mt-4 bg-white" loading="lazy"/>}</div>; })}</div></div>}</section>}
+    {mode === "summary" && <section className="panel p-6"><div className="flex justify-between items-center mb-5"><h2 className="text-xl font-semibold">{t("notes")}</h2><span className="badge">Прочитано: {readingPercent}%</span></div>{summary ? <article className="prose prose-invert max-w-none"><SummaryContent text={summary}/></article> : <p className="muted">{t("noSummary")}</p>}{visualPrompts.length > 0 && <div className="mt-8 pt-6 border-t border-white/10"><h3 className="text-lg font-semibold mb-2">Иллюстрации по теме</h3><p className="text-sm muted mb-4">Создавай наглядные изображения к разделам лекции. Генерация выполняется внешним сервисом и может занять некоторое время.</p><div className="grid gap-5">{visualPrompts.map((prompt, index) => { const imageUrl = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) + "?width=768&height=768&seed=" + (4200 + index) + "&nologo=true&safe=true"; return <div key={index} className="rounded-xl border border-white/10 p-4"><div className="flex items-center justify-between gap-3"><span className="font-medium">Иллюстрация {index + 1}</span><button className="btn btn-primary text-sm" onClick={() => setShownIllustrations(old => ({ ...old, [index]: (old[index] || 0) + 1 }))}>{shownIllustrations[index] ? "Обновить изображение" : "Сгенерировать изображение"}</button></div>{shownIllustrations[index] && <img src={imageUrl + "&v=" + shownIllustrations[index]} alt={"Учебная иллюстрация " + (index + 1)} className="w-full max-h-[560px] object-contain rounded-lg mt-4 bg-white" loading="lazy"/>}</div>; })}</div></div>}</section>}
     {mode === "flashcards" && <section className="panel p-6">
       <div className="flex flex-wrap gap-2 mb-4">
         {([
