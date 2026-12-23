@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { JSX } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useI18n, LanguageSwitcher } from "@/lib/i18n";
