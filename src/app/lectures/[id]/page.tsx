@@ -208,9 +208,9 @@ export default function LecturePage() {
   if (error && !lecture) return <main className="shell"><div className="panel p-8"><p className="text-rose-300">{error}</p><Link href="/" className="btn inline-flex mt-4">{t("back")}</Link></div></main>;
   if (!lecture) return <main className="shell"><div className="panel p-8"><p className="text-rose-300">{t("notFound")}</p><Link href="/" className="btn inline-flex mt-4">{t("back")}</Link></div></main>;
 
-  return <main className="shell max-w-5xl">
+  return <main className="shell max-w-6xl">
     <div className="flex justify-between items-center mb-6"><Link href="/" className="inline-flex items-center gap-2 muted"><ArrowLeft size={17}/> {t("back")}</Link><LanguageSwitcher /></div>
-    <div className="panel p-6 mb-5">
+    <div className="panel lecture-header mb-5">
       <div className="text-xs muted mb-2">{lecture.original_name}</div><h1 className="text-3xl font-bold">{lecture.title}</h1>
       <div className="text-sm muted mt-2">{t("studyMaterials")}</div>
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-5 text-sm">
@@ -219,13 +219,13 @@ export default function LecturePage() {
         <div className="rounded-xl bg-white/5 p-3"><span className="muted">Нужно повторить</span><b className="block mt-1">{statusCounts.need_review}</b></div>
       </div>
     </div>
-    <div className="flex flex-wrap gap-2 mb-5">
+    <div className="section-tabs mb-5">
       {([{ key: "summary", label: t("notes"), icon: BookOpen }, { key: "flashcards", label: `${t("flashcards")} · ${cards.length}`, icon: Layers }, { key: "quiz", label: `${t("tests")} · ${questions.length}`, icon: Brain }] as const).map(item =>
         <button key={item.key} onClick={() => setMode(item.key)} className={"navitem " + (mode === item.key ? "active" : "")}><item.icon size={17}/>{item.label}</button>
       )}
     </div>
     {error && <div className="panel p-3 mb-4 text-sm text-rose-300">{error}</div>}
-    {mode === "summary" && <section className="panel p-6">
+    {mode === "summary" && <section className="panel lecture-content">
       <div className="flex justify-between items-center mb-5"><h2 className="text-xl font-semibold">{t("notes")}</h2><span className="badge">Прочитано: {readingPercent}%</span></div>
       {summary ? <article className="prose prose-invert max-w-none"><SummaryContent text={summary}/></article> : <p className="muted">{t("noSummary")}</p>}
       {visualPrompts.length > 0 && <div className="mt-8 pt-6 border-t border-white/10">
@@ -246,7 +246,7 @@ export default function LecturePage() {
         })}</div>
       </div>}
     </section>}
-    {mode === "flashcards" && <section className="panel p-6">
+    {mode === "flashcards" && <section className="panel lecture-content">
       <div className="flex flex-wrap gap-2 mb-4">
         {([
           { key: "all", label: "Все карточки · " + cards.length },
