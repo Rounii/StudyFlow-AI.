@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
       const rows = cardRows.filter(row => materialById.get(row.card_id)?.lecture_id === id);
       const learned = rows.filter(row => row.status === "learned").length;
       const needReview = rows.filter(row => row.status === "need_review").length;
-      const notLearned = rows.filter(row => row.status === "not_learned").length;
+      const notLearned = Math.max(0, total - learned - needReview);
       const read = reading.find(row => row.lecture_id === id);
       const quiz = attempts.filter(row => row.lecture_id === id);
       return {
