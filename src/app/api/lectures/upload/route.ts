@@ -38,24 +38,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const formData = await req.formData();
-    const file = formData.get("file");
+    const payload = await req.json();
+    const storagePath = typeof payload.storagePath === "string" ? payload.storagePath : "";
+    const fileName = typeof payload.fileName === "string" ? payload.fileName : "";
+    const fileSize = Number(payload.fileSize);
+    const lectureId = typeof payload.lectureId === "string" ? payload.lectureId : "";
 
-    if (!(file instanceof File)) {
-      return NextResponse.json(
-        { error: "Файл не выбран." },
-        { status: 400 }
-      );
+    if (!storagePath || !fileName || !lectureId || !Number.isFinite(fileSize)) {
+      return NextResponse.json({ error: "Не хватает данных загруженного файла." }, { status: 400 });
     }
-
-    if (file.size === 0 || file.size > MAX_FILE_SIZE) {
+    if (!storagePath.startsWith(`${user.id}/${lectureId}/`)) {
+      return NextResponse.json({ error: "Недопустимый путь файла." }, { status: 403 });
+    }
+    if (fileSize <= 0 || fileSize > MAX_FILE_SIZE) {
       return NextResponse.json(
         { error: "Размер файла должен быть от 1 байта до 100 МБ." },
         { status: 400 }
       );
     }
 
-    const extension = file.name.split(".").pop()?.toLowerCase();
+    const extension = fileName.split(".").pop()?.toLowerCase();
 
     if (!extension || !allowedTypes[extension]) {
       return NextResponse.json(
@@ -66,11 +68,13 @@ export async function POST(req: NextRequest) {
 
     const mimeType = allowedTypes[extension];
 
-    // Браузеры и операционные системы могут передавать для PPTX
-    // разные MIME-типы (например, application/zip или пустую строку).
-    // Формат дополнительно проверяется по структуре самого ZIP-файла ниже.
-
-    const buffer = Buffer.from(await file.arrayBuffer());
+    // Файл загружается браузером напрямую в Supabase Storage,
+    // минуя ограничение размера тела запроса Vercel Functions.
+    const { data: storedFile, error: downloadError } = await supabase.storage
+      .from("lectures")
+      .download(storagePath);
+    if (downloadError || !storedFile) throw downloadError || new Error("Не удалось получить загруженный файл.");
+    const buffer = Buffer.from(await storedFile.arrayBuffer());
 
     // Извлечение текста
     let extractedText = "";
@@ -175,30 +179,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Создаём уникальный путь в приватном хранилище
-    const lectureId = randomUUID();
-
-    const safeName = `${randomUUID()}-${file.name
-  .replace(/[^a-zA-Z0-9._-]/g, "_")
-  .slice(-120)}`;
-
-    const storagePath = `${user.id}/${lectureId}/${safeName}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from("lectures")
-      .upload(storagePath, buffer, {
-        contentType: mimeType,
-        upsert: false,
-      });
-
-    if (uploadError) {
-      throw uploadError;
-    }
-
     uploadedPath = storagePath;
 
     // Сохраняем информацию о лекции
-    const title = file.name.replace(/\.[^.]+$/, "");
+    const title = fileName.replace(/\\.[^.]+$/, "");
 
     const { error: insertError } = await supabase
       .from("lectures")
@@ -207,9 +191,9 @@ export async function POST(req: NextRequest) {
         user_id: user.id,
         title,
         storage_path: storagePath,
-        original_name: file.name,
+        original_name: fileName,
         mime_type: mimeType,
-        file_size: file.size,
+        file_size: fileSize,
         status: "uploaded",
         progress: 0,
       });
@@ -222,7 +206,7 @@ export async function POST(req: NextRequest) {
       success: true,
       lectureId,
       title,
-      fileName: file.name,
+      fileName,
       text: extractedText,
       textLength: extractedText.length,
       status: "uploaded",
