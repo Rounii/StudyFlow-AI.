@@ -80,7 +80,6 @@ function SummaryContent({ text }: { text: string }) {
     }
     const value = paragraph.join("\n").trim();
     if (value) blocks.push(<p key={blocks.length} className="whitespace-pre-wrap leading-8 mb-4">{value}</p>);
-    else { blocks.push(<div key={blocks.length} className="h-2" />); i++; }
   }
   return <div>{blocks}</div>;
 }
