@@ -25,6 +25,9 @@ export default function AuthPage() {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/auth/callback`,
+          },
         });
 
         if (error) throw error;
@@ -57,13 +60,41 @@ export default function AuthPage() {
     }
   }
 
+  async function resendConfirmation() {
+    if (!email) {
+      setMessage("Сначала введите электронную почту.");
+      return;
+    }
+
+    setLoading(true);
+    setMessage("");
+
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+
+      if (error) throw error;
+
+      setMessage("Письмо отправлено повторно. Проверьте почту.");
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "Не удалось отправить письмо."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <main className="shell min-h-screen flex items-center justify-center p-5">
       <section className="panel w-full max-w-md p-7">
         <div className="text-center mb-8">
-          <div className="text-3xl font-bold tracking-tight">
-            studyflow
-          </div>
+          <div className="text-3xl font-bold tracking-tight">studyflow</div>
           <p className="muted text-sm mt-2">
             Твоё пространство для подготовки к экзаменам
           </p>
@@ -105,9 +136,7 @@ export default function AuthPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="text-sm block mb-2">
-              Электронная почта
-            </label>
+            <label className="text-sm block mb-2">Электронная почта</label>
             <input
               type="email"
               required
@@ -119,9 +148,7 @@ export default function AuthPage() {
           </div>
 
           <div>
-            <label className="text-sm block mb-2">
-              Пароль
-            </label>
+            <label className="text-sm block mb-2">Пароль</label>
             <input
               type="password"
               required
@@ -134,9 +161,7 @@ export default function AuthPage() {
           </div>
 
           {message && (
-            <p className="text-sm text-amber-300 break-words">
-              {message}
-            </p>
+            <p className="text-sm text-amber-300 break-words">{message}</p>
           )}
 
           <button
@@ -151,6 +176,17 @@ export default function AuthPage() {
                 : "Создать аккаунт"}
           </button>
         </form>
+
+        {mode === "register" && (
+          <button
+            type="button"
+            onClick={resendConfirmation}
+            disabled={loading || !email}
+            className="btn w-full mt-3"
+          >
+            Отправить письмо повторно
+          </button>
+        )}
       </section>
     </main>
   );
