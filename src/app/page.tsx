@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n, LanguageSwitcher } from "@/lib/i18n";
-import { BookOpen, Layers, Brain, ChartNoAxesCombined, Settings, Search, FileText, Sparkles, GraduationCap, UploadCloud, LogOut, Plus, RefreshCw } from "lucide-react";
+import { BookOpen, Layers, Brain, ChartNoAxesCombined, Settings, Search, FileText, Sparkles, GraduationCap, UploadCloud, LogOut, Plus, RefreshCw, Trash2, UserCircle, SlidersHorizontal } from "lucide-react";
 
 type Lecture = { id:string; title:string; original_name:string; status:string; progress:number; created_at:string; materials?:string[] };
+type StudyProgress = { cards:{done:number;total:number;percent:number}; reading:{done:number;total:number;percent:number}; quizzes:{attempts:number;average:number;latest:number|null} };
 
 async function apiJson(response:Response) {
   const raw=await response.text();
@@ -43,6 +44,9 @@ export default function Home() {
   const [message,setMessage]=useState("");
   const [query,setQuery]=useState("");
   const [loading,setLoading]=useState(true);
+  const [progress,setProgress]=useState<StudyProgress|null>(null);
+  const [accountEmail,setAccountEmail]=useState("");
+  const [deleting,setDeleting]=useState("");
 
   async function loadLectures() {
     setLoading(true);
@@ -50,7 +54,10 @@ export default function Home() {
     catch(e) { setMessage(e instanceof Error?e.message:"Не удалось загрузить список материалов"); }
     finally { setLoading(false); }
   }
-  useEffect(()=>{ loadLectures(); },[]);
+  async function loadProgress() {
+    try { const data=await apiJson(await fetch("/api/progress",{cache:"no-store"})); setProgress(data); } catch { setProgress(null); }
+  }
+  useEffect(()=>{ loadLectures(); loadProgress(); supabase.auth.getUser().then(({data})=>setAccountEmail(data.user?.email||"")); },[]);
 
   async function upload() {
     if(!file||busy) return;
@@ -81,10 +88,20 @@ export default function Home() {
     finally { setBusy(false); }
   }
   async function logout() { await supabase.auth.signOut(); router.replace("/auth"); router.refresh(); }
+  async function deleteLecture(id:string) {
+    if(!window.confirm(t("deleteConfirm")) || deleting) return;
+    setDeleting(id);
+    try {
+      await apiJson(await fetch(`/api/lectures/${id}`,{method:"DELETE"}));
+      setLectures(items=>items.filter(item=>item.id!==id));
+      await loadProgress();
+    } catch(e) { setMessage(e instanceof Error?e.message:t("deleteError")); }
+    finally { setDeleting(""); }
+  }
 
   const filtered=useMemo(()=>lectures.filter(l=>l.title.toLowerCase().includes(query.toLowerCase())),[lectures,query]);
   const counts={lectures:lectures.length,cards:lectures.filter(l=>l.materials?.includes("flashcards")).length,tests:lectures.filter(l=>l.materials?.includes("quiz")).length};
-  const nav=[["overview",t("overview"),ChartNoAxesCombined],["lectures",t("lectures"),BookOpen],["flashcards",t("flashcards"),Layers],["tests",t("tests"),Brain]] as const;
+  const nav=[["overview",t("overview"),ChartNoAxesCombined],["lectures",t("lectures"),BookOpen],["flashcards",t("flashcards"),Layers],["tests",t("tests"),Brain],["account",t("account"),UserCircle],["settings",t("settings"),SlidersHorizontal]] as const;
   const visible=tab==="flashcards"?filtered.filter(l=>l.materials?.includes("flashcards")):tab==="tests"?filtered.filter(l=>l.materials?.includes("quiz")):filtered;
 
   return <main className="shell"><div className="flex gap-7 min-h-screen">
@@ -93,12 +110,17 @@ export default function Home() {
       <div className="panel p-4 mt-14"><div className="text-sm font-semibold mb-2">{t("learnAtYourPace")}</div><p className="text-xs muted leading-5">{t("allMaterials")}</p></div>
     </aside>
     <section className="flex-1 min-w-0">
-      <header className="flex justify-between items-center mb-8"><div><div className="text-sm muted mb-1">{t("learningSpace")} / {tab==="overview"?t("overview"):tab==="lectures"?t("lectures"):tab==="flashcards"?t("flashcards"):t("tests")}</div><h1 className="text-3xl font-bold">{tab==="overview"?t("welcome"):tab==="lectures"?t("lectures"):tab==="flashcards"?t("flashcards"):t("tests")}</h1></div><div className="flex gap-2"><LanguageSwitcher/><button onClick={loadLectures} className="btn" title={t("refresh")}><RefreshCw size={17}/></button><button onClick={logout} className="btn flex gap-2 items-center"><LogOut size={16}/><span className="hidden sm:inline">{t("logout")}</span></button></div></header>
-      {tab==="overview"&&<div className="grid md:grid-cols-3 gap-4 mb-8">{[{label:t("lectures"),value:counts.lectures,icon:BookOpen},{label:t("cardsMaterials"),value:counts.cards,icon:Layers},{label:t("quizMaterials"),value:counts.tests,icon:Brain}].map(x=><div className="panel p-5" key={x.label}><div className="flex justify-between muted text-sm"><span>{x.label}</span><x.icon size={18}/></div><div className="text-3xl font-bold mt-4">{x.value}</div></div>)}</div>}
-      <div className="grid xl:grid-cols-[1.4fr_.8fr] gap-5">
+      <header className="flex justify-between items-center mb-8"><div><div className="text-sm muted mb-1">{t("learningSpace")} / {tab==="overview"?t("overview"):tab==="lectures"?t("lectures"):tab==="flashcards"?t("flashcards"):tab==="tests"?t("tests"):tab==="account"?t("account"):t("settings")}</div><h1 className="text-3xl font-bold">{tab==="overview"?t("welcome"):tab==="lectures"?t("lectures"):tab==="flashcards"?t("flashcards"):t("tests")}</h1></div><div className="flex gap-2"><LanguageSwitcher/><button onClick={()=>{loadLectures();loadProgress();}} className="btn" title={t("refresh")}><RefreshCw size={17}/></button><button onClick={logout} className="btn flex gap-2 items-center"><LogOut size={16}/><span className="hidden sm:inline">{t("logout")}</span></button></div></header>
+      {tab==="overview"&&<><div className="grid md:grid-cols-3 gap-4 mb-5">{[{label:t("lectures"),value:counts.lectures,icon:BookOpen},{label:t("cardsMaterials"),value:counts.cards,icon:Layers},{label:t("quizMaterials"),value:counts.tests,icon:Brain}].map(x=><div className="panel p-5" key={x.label}><div className="flex justify-between muted text-sm"><span>{x.label}</span><x.icon size={18}/></div><div className="text-3xl font-bold mt-4">{x.value}</div></div>)}</div>
+      <div className="panel p-5 mb-8"><h2 className="font-semibold mb-4">{t("studyProgress")}</h2>{progress?<div className="grid md:grid-cols-3 gap-6">
+        <div><div className="flex justify-between text-sm mb-2"><span>{t("cardsProgress")}</span><b>{progress.cards.done}/{progress.cards.total}</b></div><div className="progress"><i style={{width:`${progress.cards.percent}%`}}/></div><div className="text-xs muted mt-2">{progress.cards.percent}%</div></div>
+        <div><div className="flex justify-between text-sm mb-2"><span>{t("readingProgress")}</span><b>{progress.reading.percent}%</b></div><div className="progress"><i style={{width:`${progress.reading.percent}%`}}/></div><div className="text-xs muted mt-2">{t("completedLectures")}: {progress.reading.done}</div></div>
+        <div><div className="flex justify-between text-sm mb-2"><span>{t("quizProgress")}</span><b>{progress.quizzes.average}%</b></div><div className="progress"><i style={{width:`${progress.quizzes.average}%`}}/></div><div className="text-xs muted mt-2">{t("quizAttempts")}: {progress.quizzes.attempts} · {t("averageScore")}</div></div>
+      </div>:<p className="text-sm muted">{t("noProgress")}</p>}</div></>}
+      {(tab==="overview"||tab==="lectures"||tab==="flashcards"||tab==="tests")&&<div className="grid xl:grid-cols-[1.4fr_.8fr] gap-5">
         <div className="space-y-4">
           <div className="flex flex-wrap justify-between items-center gap-3"><h2 className="text-lg font-semibold">{tab==="overview"?t("latestMaterials"):tab==="lectures"?t("lectures"):tab==="flashcards"?t("flashcards"):t("tests")}</h2><div className="relative"><Search size={16} className="absolute left-3 top-3 muted"/><input className="field pl-9 w-56" placeholder={t("search")} value={query} onChange={e=>setQuery(e.target.value)}/></div></div>
-          {loading?<div className="panel p-8 text-center muted">{t("loadingMaterials")}</div>:visible.length===0?<div className="panel p-8 text-center"><BookOpen size={30} className="mx-auto mb-3 text-violet-300"/><b>{t("empty")}</b><p className="muted text-sm mt-2">{t("uploadHint")}</p></div>:visible.map(l=><div className="panel p-5" key={l.id}><div className="flex gap-3 items-start"><div className="p-3 rounded-xl bg-white/5 text-violet-300"><FileText/></div><div className="flex-1 min-w-0"><b className="block truncate">{l.title}</b><div className="text-xs muted mt-1">{l.original_name} · {new Date(l.created_at).toLocaleDateString("ru-RU")}</div><div className="flex flex-wrap gap-2 mt-3">{l.materials?.includes("summary")&&<span className="badge">{t("notes")}</span>}{l.materials?.includes("flashcards")&&<span className="badge">{t("flashcards")}</span>}{l.materials?.includes("quiz")&&<span className="badge">{t("tests")}</span>}</div></div><span className="text-xs muted">{l.status==="completed"?t("ready"):l.status==="processing"?t("processingStatus"):l.status}</span></div><div className="flex justify-end mt-4"><Link className="btn btn-primary" href={`/lectures/${l.id}`}>{t("open")} →</Link></div></div>)}
+          {loading?<div className="panel p-8 text-center muted">{t("loadingMaterials")}</div>:visible.length===0?<div className="panel p-8 text-center"><BookOpen size={30} className="mx-auto mb-3 text-violet-300"/><b>{t("empty")}</b><p className="muted text-sm mt-2">{t("uploadHint")}</p></div>:visible.map(l=><div className="panel p-5" key={l.id}><div className="flex gap-3 items-start"><div className="p-3 rounded-xl bg-white/5 text-violet-300"><FileText/></div><div className="flex-1 min-w-0"><b className="block truncate">{l.title}</b><div className="text-xs muted mt-1">{l.original_name} · {new Date(l.created_at).toLocaleDateString("ru-RU")}</div><div className="flex flex-wrap gap-2 mt-3">{l.materials?.includes("summary")&&<span className="badge">{t("notes")}</span>}{l.materials?.includes("flashcards")&&<span className="badge">{t("flashcards")}</span>}{l.materials?.includes("quiz")&&<span className="badge">{t("tests")}</span>}</div></div><span className="text-xs muted">{l.status==="completed"?t("ready"):l.status==="processing"?t("processingStatus"):l.status}</span></div><div className="flex justify-end gap-2 mt-4"><button className="btn text-rose-300" disabled={deleting===l.id} onClick={()=>deleteLecture(l.id)} title={t("deleteLecture")}><Trash2 size={16}/></button><Link className="btn btn-primary" href={`/lectures/${l.id}`}>{t("open")} →</Link></div></div>)}
         </div>
         <div className="panel p-5 h-fit"><div className="flex items-center gap-2 font-semibold mb-1"><Sparkles size={18} className="text-violet-300"/>{t("addLecture")}</div><p className="text-xs muted mb-4">{t("uploadDescription")}</p><label className="drop block cursor-pointer"><UploadCloud className="mx-auto mb-2 text-violet-300"/><div className="text-sm font-medium break-all">{file?file.name:t("chooseFile")}</div><div className="text-xs muted mt-2">{t("formats")}</div><input id="lecture-file" type="file" accept=".docx,.pdf,.pptx,.txt" className="hidden" disabled={busy} onChange={e=>{setFile(e.target.files?.[0]||null);setMessage("");}}/></label><button onClick={upload} disabled={!file||busy} className="btn btn-primary w-full mt-3">{busy?t("processing"): t("upload")}</button>{message&&<p className="text-xs text-amber-300 mt-3 break-words">{message}</p>}</div>
       </div>
