@@ -255,8 +255,8 @@ export default function Home() {
       : filtered;
 
   return (
-    <main className="shell study-home">
-      <div className="flex gap-6 min-h-screen">
+    <main className="study-shell study-home"><div className="study-topbar"><Link href="/" className="study-brand"><span className="brand-mark"><GraduationCap size={24}/></span><span>StudyFlow</span></Link><div className="study-top-actions"><LanguageSwitcher/><span className="study-plan">Подготовка к экзаменам <Sparkles size={14}/></span></div></div>
+      <div className="study-frame">
         <aside className="study-sidebar hidden lg:flex lg:flex-col">
           
 
@@ -276,8 +276,8 @@ export default function Home() {
           })}
           <div className="sidebar-account" title={accountEmail}><span>{(accountEmail || "SF").slice(0,2).toUpperCase()}</span></div>
         </aside>
-        <section className="flex-1 min-w-0">
-          <header className="flex justify-between items-center mb-3">
+        <section className="study-main min-w-0">
+          <header className="study-page-header">
             <div>
               <div className="text-sm muted mb-1">{t("learningSpace")}</div>
               <h1 className="text-2xl font-bold">
@@ -309,13 +309,13 @@ export default function Home() {
             })}
           </nav>
 
-          {tab === "overview" && <div className="home-hero">
+          {tab === "overview" && <div className="home-hero study-welcome">
             <h1>Привет! Что будем изучать сегодня?</h1>
-            <p>Загрузи учебные материалы или выбери уже созданный урок — конспекты, карточки и тесты будут собраны в одном месте.</p>
+            <p>Загрузи материалы или выбери тему — получи конспект, флеш-карточки и тесты для эффективной подготовки.</p>
             <div className="quick-actions">
-              <button className="quick-action" onClick={() => document.getElementById("lecture-file")?.click()}><UploadCloud className="text-violet-300" size={24}/><span>Загрузить материал</span></button>
-              <button className="quick-action" onClick={() => setTab("lectures")}><BookOpen className="text-violet-300" size={24}/><span>Мои уроки</span></button>
-              <button className="quick-action" onClick={() => setTab("flashcards")}><Layers className="text-violet-300" size={24}/><span>Повторить карточки</span></button>
+              <button className="quick-action" onClick={() => document.getElementById("lecture-file")?.click()}><span className="quick-icon"><UploadCloud size={22}/></span><span>Загрузить материал</span></button>
+              <button className="quick-action" onClick={() => setTab("lectures")}><span className="quick-icon"><BookOpen size={22}/></span><span>Мои уроки</span></button>
+              <button className="quick-action" onClick={() => setTab("flashcards")}><span className="quick-icon"><Layers size={22}/></span><span>Флеш-карточки</span></button>
             </div>
           </div>}
           {tab === "overview" && (
