@@ -256,11 +256,9 @@ export default function Home() {
 
   return (
     <main className="shell study-home">
-      <div className="flex gap-7 min-h-screen">
-        <aside className="w-[76px] shrink-0 hidden lg:flex lg:flex-col items-center">
-          <Link href="/" title="StudyFlow" className="flex items-center justify-center mb-12">
-            <div className="rounded-2xl bg-violet-500/20 p-3 text-violet-300"><GraduationCap /></div>
-          </Link>
+      <div className="flex gap-6 min-h-screen">
+        <aside className="w-[248px] shrink-0 hidden lg:flex lg:flex-col">
+          <Link href="/" title="StudyFlow" className="flex items-center gap-3 px-3 mb-9 mt-1"><div className="rounded-2xl bg-violet-500/20 p-3 text-violet-300"><GraduationCap size={23}/></div><div><div className="text-[17px] font-extrabold tracking-tight">StudyFlow</div><div className="text-[10px] muted tracking-[.18em] uppercase mt-0.5">learning space</div></div></Link>
 
           
           {nav.map((item) => {
@@ -269,17 +267,15 @@ export default function Home() {
               <button
                 key={item.key}
                 onClick={() => setTab(item.key)}
-                className={"navitem w-full mb-3 justify-center px-0 " + (tab === item.key ? "active" : "")} title={item.name} aria-label={item.name}
+                className={"navitem w-full mb-1 " + (tab === item.key ? "active" : "")} title={item.name} aria-label={item.name}
               >
                 <Icon size={18} />
-                <span className="sr-only">{item.name}</span>
+                <span>{item.name}</span>
               </button>
             );
           })}
-
-          
+          <div className="mt-auto px-3 pt-5 border-t border-white/10"><div className="text-xs muted mb-1">Ваше пространство</div><div className="text-sm font-semibold truncate">{accountEmail || "StudyFlow account"}</div><div className="text-[11px] muted mt-1">Учитесь в своём темпе</div></div>
         </aside>
-
         <section className="flex-1 min-w-0">
           <header className="flex justify-between items-center mb-3">
             <div>
