@@ -72,6 +72,10 @@ export async function POST(req: NextRequest) {
     const cards = completed.flatMap((row) =>
       Array.isArray(row.flashcards) ? row.flashcards : []
     );
+    const visualPrompts = completed
+      .map((row) => typeof row.visual_prompt === "string" ? row.visual_prompt : "")
+      .filter((prompt) => prompt.trim().length > 0)
+      .slice(0, 6);
     const quiz = completed.flatMap((row) =>
       Array.isArray(row.quiz) ? row.quiz : []
     );
@@ -91,7 +95,7 @@ export async function POST(req: NextRequest) {
     if (deleteError) throw deleteError;
 
     const materials = [
-      { lecture_id: lectureId, kind: "summary", content: { notes } },
+      { lecture_id: lectureId, kind: "summary", content: { notes, visualPrompts } },
       { lecture_id: lectureId, kind: "flashcards", content: { cards } },
       { lecture_id: lectureId, kind: "quiz", content: { quiz } },
     ];
@@ -118,6 +122,7 @@ export async function POST(req: NextRequest) {
       chunks: totalChunks,
       cardsCount: cards.length,
       quizCount: quiz.length,
+      illustrationsAvailable: visualPrompts.length,
     });
   } catch (error) {
     console.error("StudyFlow finalize error:", error);
