@@ -103,6 +103,17 @@ export default function LecturePage() {
   const [quizStats, setQuizStats] = useState({ attempts: 0, average: 0 });
   const [shownIllustrations, setShownIllustrations] = useState<Record<number, number>>({});
   const [failedIllustrations, setFailedIllustrations] = useState<Record<number, boolean>>({});
+  const [imageCooldown, setImageCooldown] = useState(0);
+
+  useEffect(() => {
+    const updateCooldown = () => {
+      const until = Number(localStorage.getItem("studyflow-image-cooldown-until") || 0);
+      setImageCooldown(Math.max(0, Math.ceil((until - Date.now()) / 1000)));
+    };
+    updateCooldown();
+    const timer = setInterval(updateCooldown, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -236,12 +247,18 @@ export default function LecturePage() {
           return <div key={index} className="rounded-xl border border-white/10 p-4">
             <div className="flex items-center justify-between gap-3">
               <span className="font-medium">Иллюстрация {index + 1}</span>
-              <button className="btn btn-primary text-sm" onClick={() => { setFailedIllustrations(old => ({ ...old, [index]: false })); setShownIllustrations(old => ({ ...old, [index]: (old[index] || 0) + 1 })); }}>
-                {shownIllustrations[index] ? "Обновить изображение" : "Сгенерировать изображение"}
+              <button className="btn btn-primary text-sm" disabled={imageCooldown > 0} onClick={() => {
+                const until = Date.now() + 46000;
+                localStorage.setItem("studyflow-image-cooldown-until", String(until));
+                setImageCooldown(46);
+                setFailedIllustrations(old => ({ ...old, [index]: false }));
+                setShownIllustrations(old => ({ ...old, [index]: (old[index] || 0) + 1 }));
+              }}>
+                {imageCooldown > 0 ? `Повтор через ${imageCooldown} с` : shownIllustrations[index] ? "Обновить изображение" : "Сгенерировать изображение"}
               </button>
             </div>
-            {shownIllustrations[index] > 0 && <img src={imageUrl + "&v=" + shownIllustrations[index]} alt={"Учебная иллюстрация " + (index + 1)} onError={() => setFailedIllustrations(old => ({ ...old, [index]: true }))} className="w-full max-h-[560px] object-contain rounded-lg mt-4 bg-white" loading="lazy"/>}
-            {failedIllustrations[index] && <p className="text-sm text-rose-300 mt-3">Не удалось загрузить изображение. Возможны временная недоступность сервиса или ограничение частоты генерации. Попробуй позже.</p>}
+            {shownIllustrations[index] > 0 && <img src={imageUrl + "&v=" + shownIllustrations[index]} alt={"Учебная иллюстрация " + (index + 1)} onLoad={() => setFailedIllustrations(old => ({ ...old, [index]: false }))} onError={() => setFailedIllustrations(old => ({ ...old, [index]: true }))} className="w-full max-h-[560px] object-contain rounded-lg mt-4 bg-white" loading="lazy"/>}
+            {failedIllustrations[index] && <p className="text-sm text-rose-300 mt-3">Сервис генерации не вернул изображение. Бесплатный режим Pollinations ограничен одной генерацией на IP примерно каждые 45 секунд. Подожди окончания таймера и попробуй снова. Если ошибка повторится, сервис может быть временно недоступен.</p>}
           </div>;
         })}</div>
       </div>}
