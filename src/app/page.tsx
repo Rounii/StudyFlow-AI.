@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -72,13 +73,81 @@ export default function Home() {
   }
 
   async function upload() {
-    if (!file) return;
+    if (!file || busy) return;
+
+    if (file.size > 100 * 1024 * 1024) {
+      setMessage("Файл превышает допустимый размер 100 МБ.");
+      return;
+    }
 
     setBusy(true);
-    setMessage(
-      "Загрузка документов пока находится в разработке."
-    );
-    setBusy(false);
+    setMessage("Загружаем документ...");
+
+    try {
+      // Этап 1. Отправляем документ на сервер
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const uploadResponse = await fetch("/api/lectures/upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      const uploadData = await uploadResponse.json();
+
+      if (!uploadResponse.ok) {
+        throw new Error(
+          uploadData.error || "Не удалось загрузить документ."
+        );
+      }
+
+      if (!uploadData.lectureId || !uploadData.text) {
+        throw new Error("Сервер не смог извлечь текст из документа.");
+      }
+
+      // Этап 2. Передаём извлечённый текст ИИ
+      setMessage("Документ загружен. ИИ готовит учебные материалы...");
+
+      const processResponse = await fetch("/api/process", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          lectureId: uploadData.lectureId,
+          text: uploadData.text,
+          title: uploadData.title || file.name,
+        }),
+      });
+
+      const processData = await processResponse.json();
+
+      if (!processResponse.ok) {
+        throw new Error(
+          processData.error || "Не удалось обработать документ."
+        );
+      }
+
+      setMessage(
+        "Готово! Конспект, карточки и тест созданы и сохранены."
+      );
+
+      setFile(null);
+
+      const input = document.getElementById(
+        "lecture-file"
+      ) as HTMLInputElement | null;
+
+      if (input) input.value = "";
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Произошла ошибка. Попробуйте ещё раз."
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -291,16 +360,19 @@ export default function Home() {
                   </div>
 
                   <div className="text-xs muted mt-2">
-                    DOCX, PDF, PPTX · до 100 МБ
+                    DOCX, PDF, PPTX, TXT · до 100 МБ
                   </div>
 
                   <input
+                    id="lecture-file"
                     type="file"
                     accept=".docx,.pdf,.pptx,.txt"
                     className="hidden"
-                    onChange={(event) =>
-                      setFile(event.target.files?.[0] || null)
-                    }
+                    disabled={busy}
+                    onChange={(event) => {
+                      setFile(event.target.files?.[0] || null);
+                      setMessage("");
+                    }}
                   />
                 </label>
 
@@ -309,11 +381,11 @@ export default function Home() {
                   disabled={!file || busy}
                   className="btn btn-primary w-full mt-3"
                 >
-                  {busy ? "Загрузка..." : "Загрузить лекцию"}
+                  {busy ? "Обработка..." : "Загрузить лекцию"}
                 </button>
 
                 {message && (
-                  <p className="text-xs text-amber-300 mt-3">
+                  <p className="text-xs text-amber-300 mt-3 break-words">
                     {message}
                   </p>
                 )}
