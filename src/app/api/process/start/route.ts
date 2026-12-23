@@ -54,6 +54,7 @@ export async function POST(req: NextRequest) {
       chunk_index: index,
       total_chunks: totalChunks,
       summary: null,
+      visual_prompt: "",
       flashcards: [],
       quiz: [],
       status: "pending",
