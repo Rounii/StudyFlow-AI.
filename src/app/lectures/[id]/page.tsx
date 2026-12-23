@@ -11,6 +11,7 @@ type Question = { question: string; options: string[]; correctIndex: number; exp
 type Material = { id: string; kind: string; content: any };
 type Lecture = { id: string; title: string; original_name: string; status: string };
 type CardStatus = "learned" | "need_review" | "not_learned";
+type CardFilter = "all" | CardStatus;
 
 async function readJson(response: Response) {
   const data = await response.json().catch(() => ({}));
@@ -25,6 +26,7 @@ export default function LecturePage() {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [mode, setMode] = useState<"summary" | "flashcards" | "quiz">("summary");
   const [cardIndex, setCardIndex] = useState(0);
+  const [cardFilter, setCardFilter] = useState<CardFilter>("all");
   const [flipped, setFlipped] = useState(false);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -76,6 +78,8 @@ export default function LecturePage() {
   const summary = materials.find(m => m.kind === "summary")?.content?.notes || "";
   const cards: Card[] = materials.find(m => m.kind === "flashcards")?.content?.cards || [];
   const questions: Question[] = materials.find(m => m.kind === "quiz")?.content?.quiz || [];
+  const visibleCardIndexes = useMemo(() => cards.map((_, index) => index).filter(index => cardFilter === "all" || cardStates[index] === cardFilter), [cards, cardFilter, cardStates]);
+  const currentPosition = Math.max(0, visibleCardIndexes.indexOf(cardIndex));
   const current = cards[cardIndex];
   const score = useMemo(() => questions.reduce((sum, q, i) => sum + (answers[i] === q.correctIndex ? 1 : 0), 0), [questions, answers]);
   const statusCounts = {
@@ -154,8 +158,23 @@ export default function LecturePage() {
     {error && <div className="panel p-3 mb-4 text-sm text-rose-300">{error}</div>}
     {mode === "summary" && <section className="panel p-6"><div className="flex justify-between items-center mb-5"><h2 className="text-xl font-semibold">{t("notes")}</h2><span className="badge">Прочитано: {readingPercent}%</span></div>{summary ? <article className="prose prose-invert max-w-none whitespace-pre-wrap leading-8">{summary}</article> : <p className="muted">{t("noSummary")}</p>}</section>}
     {mode === "flashcards" && <section className="panel p-6">
-      <div className="flex justify-between text-sm muted mb-4"><span>{t("flashcards")} {cards.length ? cardIndex + 1 : 0} / {cards.length}</span><span>{current?.topic || t("repeat")}</span></div>
-      {current ? <>
+      <div className="flex flex-wrap gap-2 mb-4">
+        {([
+          { key: "all", label: "Все карточки · " + cards.length },
+          { key: "learned", label: "Изученные · " + statusCounts.learned },
+          { key: "need_review", label: "Нужно повторить · " + statusCounts.need_review },
+          { key: "not_learned", label: "Не выучил · " + statusCounts.not_learned },
+        ] as const).map(item => (
+          <button key={item.key} onClick={() => {
+            setCardFilter(item.key);
+            const nextIndexes = cards.map((_, index) => index).filter(index => item.key === "all" || cardStates[index] === item.key);
+            setCardIndex(nextIndexes[0] ?? 0);
+            setFlipped(false);
+          }} className={"btn text-xs " + (cardFilter === item.key ? "border-violet-400 bg-violet-500/20" : "")}>{item.label}</button>
+        ))}
+      </div>
+      <div className="flex justify-between text-sm muted mb-4"><span>{visibleCardIndexes.length ? currentPosition + 1 : 0} / {visibleCardIndexes.length}</span><span>{current?.topic || t("repeat")}</span></div>
+      {current && visibleCardIndexes.includes(cardIndex) ? <>
         <button onClick={() => setFlipped(v => !v)} className="w-full min-h-64 p-8 rounded-2xl border border-violet-400/30 bg-violet-400/5 text-center flex flex-col justify-center">
           <div className="text-xs uppercase tracking-widest text-violet-300 mb-4">{flipped ? t("answer") : t("question")}</div>
           <div className="text-xl md:text-2xl font-semibold leading-relaxed whitespace-pre-wrap">{flipped ? current.answer : current.question}</div>
@@ -170,8 +189,8 @@ export default function LecturePage() {
           </div>
           <p className="text-xs muted mt-2">{savingStatus ? "Сохраняем..." : cardStates[cardIndex] ? "Статус карточки сохранён." : "Выбери статус после изучения ответа."}</p>
         </div>
-        <div className="flex justify-between mt-5"><button className="btn" disabled={cardIndex === 0} onClick={() => { setCardIndex(i => i - 1); setFlipped(false); }}><ChevronLeft size={16} className="inline"/> {t("previous")}</button><button className="btn btn-primary" disabled={cardIndex === cards.length - 1} onClick={() => { setCardIndex(i => i + 1); setFlipped(false); }}>{t("next")} <ChevronRight size={16} className="inline"/></button></div>
-      </> : <p className="muted">{t("noCards")}</p>}
+        <div className="flex justify-between mt-5"><button className="btn" disabled={currentPosition <= 0} onClick={() => { setCardIndex(visibleCardIndexes[currentPosition - 1]); setFlipped(false); }}><ChevronLeft size={16} className="inline"/> {t("previous")}</button><button className="btn btn-primary" disabled={currentPosition >= visibleCardIndexes.length - 1} onClick={() => { setCardIndex(visibleCardIndexes[currentPosition + 1]); setFlipped(false); }}>{t("next")} <ChevronRight size={16} className="inline"/></button></div>
+      </> : <p className="muted">{visibleCardIndexes.length ? t("noCards") : "В этой категории пока нет карточек."}</p>}
     </section>}
     {mode === "quiz" && <section className="panel p-6">
       <div className="flex justify-between items-center mb-5"><h2 className="text-xl font-semibold">{t("knowledgeCheck")}</h2><span className="text-sm muted">{Object.keys(answers).length} / {questions.length} {t("answered")}</span></div>
