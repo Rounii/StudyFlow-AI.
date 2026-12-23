@@ -145,3 +145,27 @@ button{cursor:pointer}
  .lecture-header{padding:20px!important}
  .study-home aside{display:none!important}
 }
+
+/* Lecture workspace refinements */
+.lecture-workspace{max-width:1480px}
+.lecture-topbar{padding:9px 2px 17px;border-bottom:1px solid var(--line)}
+.lecture-workspace .lecture-header{margin-top:22px}
+.lecture-workspace .lecture-header h1{font-size:clamp(25px,3vw,36px);letter-spacing:-.04em}
+.lecture-workspace .lecture-header .grid>div{background:rgba(255,255,255,.035)!important;border:1px solid rgba(255,255,255,.055);border-radius:15px}
+.lecture-workspace .section-tabs{border:1px solid var(--line);border-radius:16px;background:rgba(19,21,30,.7);padding:7px;gap:6px}
+.lecture-workspace .section-tabs button{border:1px solid transparent;border-radius:11px;padding:12px 17px}
+.lecture-workspace .section-tabs button.active{border-color:rgba(167,139,250,.2);background:rgba(135,88,245,.17);color:#e2d5ff}
+.lecture-workspace .lecture-content{
+ background:linear-gradient(145deg,rgba(24,26,37,.9),rgba(18,20,29,.92))!important;
+ border:1px solid var(--line)!important;border-radius:22px!important;
+ padding:28px!important;box-shadow:0 16px 45px rgba(0,0,0,.13)
+}
+.lecture-workspace .prose{max-width:980px}
+.lecture-workspace .prose p{line-height:1.9}
+.lecture-workspace .card-study{max-width:980px;margin:0 auto}
+.lecture-workspace .quiz-question{max-width:1000px}
+@media(max-width:700px){
+ .lecture-workspace .lecture-content{padding:18px!important}
+ .lecture-workspace .lecture-header{padding:20px!important}
+ .lecture-topbar{align-items:flex-start}
+}
