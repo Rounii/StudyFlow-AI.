@@ -78,14 +78,14 @@ export default function LecturePage() {
   const summary = materials.find(m => m.kind === "summary")?.content?.notes || "";
   const cards: Card[] = materials.find(m => m.kind === "flashcards")?.content?.cards || [];
   const questions: Question[] = materials.find(m => m.kind === "quiz")?.content?.quiz || [];
-  const visibleCardIndexes = useMemo(() => cards.map((_, index) => index).filter(index => cardFilter === "all" || cardStates[index] === cardFilter), [cards, cardFilter, cardStates]);
+  const visibleCardIndexes = useMemo(() => cards.map((_, index) => index).filter(index => cardFilter === "all" || (cardFilter === "not_learned" ? !cardStates[index] || cardStates[index] === "not_learned" : cardStates[index] === cardFilter)), [cards, cardFilter, cardStates]);
   const currentPosition = Math.max(0, visibleCardIndexes.indexOf(cardIndex));
   const current = cards[cardIndex];
   const score = useMemo(() => questions.reduce((sum, q, i) => sum + (answers[i] === q.correctIndex ? 1 : 0), 0), [questions, answers]);
   const statusCounts = {
     learned: Object.values(cardStates).filter(x => x === "learned").length,
     need_review: Object.values(cardStates).filter(x => x === "need_review").length,
-    not_learned: Object.values(cardStates).filter(x => x === "not_learned").length,
+    not_learned: Math.max(0, cards.length - Object.values(cardStates).filter(x => x === "learned").length - Object.values(cardStates).filter(x => x === "need_review").length),
   };
 
   async function setCardStatus(status: CardStatus) {
@@ -167,7 +167,7 @@ export default function LecturePage() {
         ] as const).map(item => (
           <button key={item.key} onClick={() => {
             setCardFilter(item.key);
-            const nextIndexes = cards.map((_, index) => index).filter(index => item.key === "all" || cardStates[index] === item.key);
+            const nextIndexes = cards.map((_, index) => index).filter(index => item.key === "all" || (item.key === "not_learned" ? !cardStates[index] || cardStates[index] === "not_learned" : cardStates[index] === item.key));
             setCardIndex(nextIndexes[0] ?? 0);
             setFlipped(false);
           }} className={"btn text-xs " + (cardFilter === item.key ? "border-violet-400 bg-violet-500/20" : "")}>{item.label}</button>
