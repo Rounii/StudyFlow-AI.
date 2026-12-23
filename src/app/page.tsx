@@ -122,12 +122,32 @@ export default function Home() {
     setMessage(t("uploading"));
 
     try {
-      const formData = new FormData();
-      formData.append("file", file);
+      // Сначала получаем одноразовую ссылку, затем отправляем файл
+      // напрямую в Supabase Storage — без передачи большого тела через Vercel.
+      const uploadInfo = await apiJson(await fetch("/api/lectures/upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fileName: file.name, fileSize: file.size }),
+      }));
 
-      const uploaded = await apiJson(
-        await fetch("/api/lectures/upload", { method: "POST", body: formData })
-      );
+      const { error: storageError } = await supabase.storage
+        .from("lectures")
+        .uploadToSignedUrl(uploadInfo.storagePath, uploadInfo.token, file, {
+          contentType: uploadInfo.contentType,
+          upsert: false,
+        });
+      if (storageError) throw storageError;
+
+      const uploaded = await apiJson(await fetch("/api/lectures/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lectureId: uploadInfo.lectureId,
+          storagePath: uploadInfo.storagePath,
+          fileName: file.name,
+          fileSize: file.size,
+        }),
+      }));
       const chunks = splitText(uploaded.text || "", 2500);
 
       if (!chunks.length || chunks.length > 200) throw new Error(t("tooLarge"));
