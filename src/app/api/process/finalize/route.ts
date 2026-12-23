@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
 
     const { data: rows, error: rowsError } = await supabase
       .from("processing_chunks")
-      .select("chunk_index,total_chunks,summary,flashcards,quiz,status")
+      .select("chunk_index,total_chunks,summary,visual_prompt,flashcards,quiz,status")
       .eq("lecture_id", lectureId)
       .eq("user_id", user.id)
       .order("chunk_index", { ascending: true });
