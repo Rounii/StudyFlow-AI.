@@ -219,8 +219,8 @@ export default function LecturePage() {
   if (error && !lecture) return <main className="shell"><div className="panel p-8"><p className="text-rose-300">{error}</p><Link href="/" className="btn inline-flex mt-4">{t("back")}</Link></div></main>;
   if (!lecture) return <main className="shell"><div className="panel p-8"><p className="text-rose-300">{t("notFound")}</p><Link href="/" className="btn inline-flex mt-4">{t("back")}</Link></div></main>;
 
-  return <main className="shell max-w-6xl">
-    <div className="flex justify-between items-center mb-6"><Link href="/" className="inline-flex items-center gap-2 muted"><ArrowLeft size={17}/> {t("back")}</Link><LanguageSwitcher /></div>
+  return <main className="shell max-w-7xl lecture-workspace">
+    <div className="flex justify-between items-center mb-6 lecture-topbar"><Link href="/" className="inline-flex items-center gap-2 muted"><ArrowLeft size={17}/> {t("back")}</Link><div className="flex items-center gap-3"><span className="hidden sm:inline text-xs muted tracking-widest uppercase">StudyFlow / Workspace</span><LanguageSwitcher /></div></div>
     <div className="panel lecture-header mb-5">
       <div className="text-xs muted mb-2">{lecture.original_name}</div><h1 className="text-3xl font-bold">{lecture.title}</h1>
       <div className="text-sm muted mt-2">{t("studyMaterials")}</div>
